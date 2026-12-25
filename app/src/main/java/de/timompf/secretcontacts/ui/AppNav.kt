@@ -20,10 +20,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +43,9 @@ import de.timompf.secretcontacts.ui.contacts.ContactListScreen
 import de.timompf.secretcontacts.ui.settings.ImportScreen
 import de.timompf.secretcontacts.ui.settings.SettingsScreen
 import de.timompf.secretcontacts.ui.setup.SetupScreen
-import de.timompf.secretcontacts.ui.theme.World
+import de.timompf.secretcontacts.ui.theme.ListWorld
+import de.timompf.secretcontacts.ui.theme.SplitWorld
+import de.timompf.secretcontacts.ui.theme.WorldSplit
 import de.timompf.secretcontacts.ui.theme.frameColor
 
 private val mainRoutes = listOf("contacts", "calls", "settings")
@@ -62,7 +62,8 @@ fun AppNav(app: App) {
     val books by app.repository.books.collectAsStateWithLifecycle(initialValue = null)
 
     // The contact list shows light or dark books, the bar below it follows.
-    var listHidden by rememberSaveable { mutableStateOf(false) }
+    val listWorld = rememberSaveable(saver = ListWorld.Saver) { ListWorld(hidden = false) }
+    val barSplit = remember(route) { { if (route == "contacts") listWorld.split() else WorldSplit.whole(false) } }
 
     fun openEdit(id: Long = 0, book: Long = 0, number: String = "") {
         nav.navigate("edit?id=$id&book=$book&number=${android.net.Uri.encode(number)}")
@@ -74,7 +75,7 @@ fun AppNav(app: App) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (route in mainRoutes) {
-                World(hidden = route == "contacts" && listHidden) {
+                SplitWorld(barSplit) {
                     val scheme = MaterialTheme.colorScheme
                     NavigationBar(containerColor = scheme.surface, tonalElevation = 0.dp) {
                         val items = listOf(
@@ -136,7 +137,7 @@ fun AppNav(app: App) {
                     bookList = loadedBooks,
                     onOpen = { nav.navigate("contact/$it") },
                     onNew = { bookId -> openEdit(book = bookId) },
-                    onWorldChange = { listHidden = it },
+                    world = listWorld,
                 )
             }
             composable("calls") {

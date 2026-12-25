@@ -58,6 +58,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,7 +102,10 @@ import de.timompf.secretcontacts.ui.common.rememberCaller
 import de.timompf.secretcontacts.ui.common.sortedPartStart
 import de.timompf.secretcontacts.ui.common.tabOrder
 import de.timompf.secretcontacts.ui.theme.SystemBarIcons
+import de.timompf.secretcontacts.ui.theme.ListWorld
+import de.timompf.secretcontacts.ui.theme.SplitWorld
 import de.timompf.secretcontacts.ui.theme.World
+import de.timompf.secretcontacts.ui.theme.WorldSplit
 import de.timompf.secretcontacts.ui.theme.frameColor
 import de.timompf.secretcontacts.ui.theme.onFrameColor
 import kotlinx.coroutines.launch
@@ -108,7 +113,7 @@ import java.util.Locale
 
 /**
  * The books are tabs: light for books other apps can see, dark for hidden ones. A tap on a tab or a swipe
- * sideways changes the book. The search goes through all books at once. [onWorldChange] tells the navigation
+ * sideways changes the book. The search goes through all books at once. [world] tells the navigation
  * bar which world is on screen. [rows] and [bookList] come from outside, so that the list is complete at once
  * when the user returns to it.
  */
@@ -119,12 +124,13 @@ fun ContactListScreen(
     bookList: List<BookEntity>,
     onOpen: (Long) -> Unit,
     onNew: (Long) -> Unit,
-    onWorldChange: (Boolean) -> Unit,
+    world: ListWorld,
 ) {
     val scope = rememberCoroutineScope()
     val books = remember(bookList) { tabOrder(bookList) }
     val status by app.repository.status.collectAsStateWithLifecycle(initialValue = SyncStatus())
     var query by rememberSaveable { mutableStateOf("") }
+    // Changes in the middle of a swipe. Only effects and the tabs read it, so that the lists are not composed again then.
     var tab by rememberSaveable { mutableStateOf(0L) }
     var selection by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -135,16 +141,19 @@ fun ContactListScreen(
     val caller = rememberCaller()
 
     val bookById = remember(books) { books.associateBy { it.id } }
-    val book = bookById[tab] ?: books.firstOrNull()
     val counts = remember(rows) { rows.groupingBy { it.bookId }.eachCount() }
     val needle = query.trim().lowercase(Locale.ROOT)
     val digits = needle.filter(Char::isDigit)
     val searching = needle.isNotEmpty()
+    val startPage = remember { books.indexOfFirst { it.id == tab }.coerceAtLeast(0) }
+    val pager = rememberPagerState(initialPage = startPage) { books.size }
+    val position = remember(pager) { { pager.currentPage + pager.currentPageOffsetFraction } }
     // Search results come from all books and lie on neutral, light ground.
-    val hidden = !searching && book != null && !book.visibleToOtherApps
-    LaunchedEffect(hidden) { onWorldChange(hidden) }
-
-    val pager = rememberPagerState(initialPage = books.indexOfFirst { it.id == tab }.coerceAtLeast(0)) { books.size }
+    val split = remember(pager, books, searching) {
+        { if (searching) WorldSplit.whole(false) else WorldSplit.at(position(), books.size) { !books[it].visibleToOtherApps } }
+    }
+    val hidden by remember(split) { derivedStateOf { split().hidden } }
+    SideEffect { world.split = split }
     LaunchedEffect(books) {
         // The order changes when a book is shown or hidden. The open book stays open.
         val open = books.indexOfFirst { it.id == tab }
@@ -188,7 +197,7 @@ fun ContactListScreen(
                     }
                     IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.delete)) }
                 } else {
-                    World(hidden) { SearchField(query, onChange = { query = it }, modifier = Modifier.weight(1f)) }
+                    SearchField(query, onChange = { query = it }, split = split, modifier = Modifier.weight(1f))
                     Box {
                         IconButton(onClick = { sortMenu = true }) {
                             Icon(Icons.Outlined.SortByAlpha, contentDescription = stringResource(R.string.sort))
@@ -237,7 +246,7 @@ fun ContactListScreen(
         if (!searching) {
             BookTabs(
                 books,
-                selectedId = book?.id ?: 0L,
+                selectedId = { tab.takeIf(bookById::containsKey) ?: books.firstOrNull()?.id ?: 0L },
                 subtitle = { stringResource(if (it.visibleToOtherApps) R.string.tab_visible else R.string.tab_hidden, counts[it.id] ?: 0) },
                 onSelect = {
                     scope.launch {
@@ -246,6 +255,7 @@ fun ContactListScreen(
                         pager.animateScrollToPage(books.indexOf(it))
                     }
                 },
+                position = position,
             )
         }
 
@@ -326,6 +336,8 @@ fun ContactListScreen(
             HorizontalPager(
                 state = pager,
                 key = { books[it].id },
+                // The neighbours are ready before the finger moves, composing them during the swipe would drop frames.
+                beyondViewportPageCount = 1,
                 // Paging would drop the selection.
                 userScrollEnabled = selection.isEmpty(),
                 modifier = Modifier.weight(1f),
@@ -398,32 +410,41 @@ private fun letterOf(row: ContactRow, sortMode: String): String {
     return if (first.isLetter()) first.uppercase() else "#"
 }
 
+/** Ground, icon and hint follow the swipe in both worlds. The input itself exists only once and lies on top. */
 @Composable
-private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        modifier.height(52.dp).clip(CircleShape).background(scheme.surface).padding(start = 18.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Outlined.Search, contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(12.dp))
-        Box(Modifier.weight(1f)) {
-            val hint = stringResource(R.string.search_hint)
-            if (value.isEmpty()) {
-                Text(hint, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics { })
+private fun SearchField(value: String, onChange: (String) -> Unit, split: () -> WorldSplit, modifier: Modifier = Modifier) {
+    val hint = stringResource(R.string.search_hint)
+    val hidden by remember(split) { derivedStateOf { split().hidden } }
+    Box(modifier.height(52.dp)) {
+        SplitWorld(split, Modifier.matchParentSize().clearAndSetSemantics { }) {
+            val scheme = MaterialTheme.colorScheme
+            Row(
+                Modifier.clip(CircleShape).background(scheme.surface).padding(start = 18.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Search, contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(12.dp))
+                if (value.isEmpty()) {
+                    Text(hint, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            BasicTextField(
-                value = value,
-                onValueChange = onChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
-                cursorBrush = SolidColor(scheme.primary),
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint },
-            )
         }
-        if (value.isNotEmpty()) {
-            IconButton(onClick = { onChange("") }) {
-                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.search_clear), tint = scheme.onSurfaceVariant)
+        World(hidden) {
+            val scheme = MaterialTheme.colorScheme
+            Row(Modifier.matchParentSize().padding(start = 50.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicTextField(
+                    value = value,
+                    onValueChange = onChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+                    cursorBrush = SolidColor(scheme.primary),
+                    modifier = Modifier.weight(1f).semantics { contentDescription = hint },
+                )
+                if (value.isNotEmpty()) {
+                    IconButton(onClick = { onChange("") }) {
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.search_clear), tint = scheme.onSurfaceVariant)
+                    }
+                }
             }
         }
     }
