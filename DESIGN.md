@@ -48,6 +48,22 @@ Feste Palette, hell und dunkel folgen dem System. Auch im dunklen Systemdesign i
 - Text auf Fläche erreicht mindestens 4,5:1.
 - Avatare: Anfangsbuchstaben auf `surface`, ohne eigene Farben.
 
+## App-Symbol
+
+**Person, halb sichtbar und halb versteckt.** Ein gerader Schnitt teilt Kopf und Schultern in zwei Hälften: links der Kontakt, den andere Apps sehen, rechts der versteckte.
+
+| Teil | Farbe |
+|---|---|
+| Hintergrund | `#FFC93C` |
+| Sichtbare Hälfte (links) | `#1F1B16` |
+| Versteckte Hälfte (rechts) | `#A8620A` |
+
+- Sonnengelb ist nur die Farbe des Symbols, von Timon gewählt. Die Oberfläche bleibt bei der Palette oben.
+- Flach, gerade Schnittkanten, ohne Verlauf und Schatten.
+- Der Spalt zwischen den Hälften ist ausgespart, damit dieselbe Datei auch als einfarbiges Symbol (Android 13+) funktioniert.
+- Alle Teile liegen im sicheren Bereich (66 dp Durchmesser), also in jeder Symbolform vollständig sichtbar.
+- Das Benachrichtigungssymbol nutzt dieselbe Form einfarbig in 24 dp.
+
 ## Schrift
 
 **Instrument Sans**, eingebettet in den Schnitten 400, 500, 600 und 700 (SIL Open Font License, Text in `app/src/main/assets/licenses/`).

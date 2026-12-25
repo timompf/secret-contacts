@@ -86,8 +86,12 @@ jobs:
             --title "Aktueller Stand ($(TZ=Europe/Berlin date '+%d.%m.%Y %H:%M'), Lauf $GITHUB_RUN_NUMBER)" \
             --notes "Automatisch gebaut aus dem aktuellen Stand von main (Commit ${GITHUB_SHA:0:7}). Ohne hinterlegten Signierschlüssel ist dies eine Debug-APK, siehe docs/signierschluessel.md."
 
+      - name: APK für das Release benennen
+        if: env.HAS_KEYSTORE == 'true' && startsWith(github.ref, 'refs/tags/v')
+        run: cp app/build/outputs/apk/release/app-release.apk secret-contacts.apk
+
       - name: Release veröffentlichen
         if: env.HAS_KEYSTORE == 'true' && startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/app-release.apk
+          files: secret-contacts.apk
