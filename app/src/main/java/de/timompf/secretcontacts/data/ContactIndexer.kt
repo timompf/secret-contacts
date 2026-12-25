@@ -26,6 +26,8 @@ class ContactIndexer(private val db: AppDatabase, private val region: () -> Stri
                     .joinToString(" ").lowercase(Locale.ROOT)
             }.orEmpty(),
             contentHash = hash(entity.vcard),
+            visibility = data?.visibility,
+            sortKeyGiven = data?.sortKeyGiven ?: "\uFFFF",
         )
         var id = filled.id
         db.runInTransaction {

@@ -4,6 +4,8 @@ import de.timompf.secretcontacts.core.model.ContactData
 import de.timompf.secretcontacts.core.model.LabeledValue
 import de.timompf.secretcontacts.core.model.PostalAddress
 import de.timompf.secretcontacts.core.model.ValueType
+import de.timompf.secretcontacts.core.model.Visibility
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -94,6 +96,32 @@ class VCardMapperTest {
         assertEquals(2, result.contacts.size)
         assertEquals(1, result.failed)
         assertTrue(result.contacts.all { it.vcard.contains("UID:") })
+    }
+
+    @Test
+    fun visibilityOverrideIsStoredInTheCardAndCanBeCleared() {
+        val hidden = VCardMapper.write(full.copy(visibility = Visibility.HIDDEN, photo = null), null)
+        assertTrue(hidden.contains("X-SECRETCONTACTS-VISIBILITY:HIDDEN"))
+        val parsed = VCardMapper.parse(hidden)
+        assertEquals(Visibility.HIDDEN, parsed.visibility)
+        val cleared = VCardMapper.write(parsed.copy(visibility = null), hidden)
+        assertTrue(!cleared.contains("X-SECRETCONTACTS-VISIBILITY"))
+        assertNull(VCardMapper.parse(cleared).visibility)
+        assertNull(VCardMapper.parse(hidden.replace("VISIBILITY:HIDDEN", "VISIBILITY:quatsch")).visibility)
+    }
+
+    @Test
+    fun effectiveVisibilityPrefersTheContact() {
+        assertTrue(Visibility.effective(Visibility.VISIBLE, bookVisible = false))
+        assertTrue(!Visibility.effective(Visibility.HIDDEN, bookVisible = true))
+        assertTrue(Visibility.effective(null, bookVisible = true))
+        assertTrue(!Visibility.effective(null, bookVisible = false))
+    }
+
+    @Test
+    fun sortKeyGivenPutsFirstNameFirst() {
+        assertEquals("anna arzte", ContactData("u", givenName = "Anna", familyName = "Ärzte").sortKeyGiven)
+        assertEquals("muster gmbh", ContactData("u", organization = "Muster GmbH").sortKeyGiven)
     }
 
     @Test

@@ -19,6 +19,7 @@ import de.timompf.secretcontacts.core.mirror.MirrorPlanner
 import de.timompf.secretcontacts.core.mirror.MirrorSource
 import de.timompf.secretcontacts.core.model.ContactData
 import de.timompf.secretcontacts.core.model.ValueType
+import de.timompf.secretcontacts.core.model.Visibility
 import de.timompf.secretcontacts.core.vcard.VCardMapper
 import de.timompf.secretcontacts.data.db.AppDatabase
 
@@ -95,7 +96,8 @@ class ContactsMirror(private val context: Context, private val db: AppDatabase) 
                 val contactId = contactIds[sourceId] ?: continue
                 val entity = db.contacts().get(contactId) ?: continue
                 // Check again right before writing: the book may have been hidden while this loop runs.
-                if (entity.state == "DELETED" || db.books().get(entity.bookId)?.visibleToOtherApps != true) continue
+                val bookVisible = db.books().get(entity.bookId)?.visibleToOtherApps ?: continue
+                if (entity.state == "DELETED" || !Visibility.effective(entity.visibility, bookVisible)) continue
                 val data = runCatching { VCardMapper.parse(entity.vcard) }.getOrNull() ?: continue
                 runCatching { insert(account, sourceId, entity.contentHash, data) }
             }

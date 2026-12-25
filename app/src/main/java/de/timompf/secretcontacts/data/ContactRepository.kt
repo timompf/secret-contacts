@@ -84,12 +84,59 @@ class ContactRepository(
             if (remote.url in known) continue
             db.books().insert(BookEntity(url = remote.url, name = remote.displayName, color = color++ % 8))
         }
+        prefs.setupDone = true
         reconcileMirror()
     }
 
-    suspend fun logout() = withContext(Dispatchers.IO) {
-        db.books().deleteAll()
+    /** Removes the server login and its books. Local books stay. Returns true when books remain on the device. */
+    suspend fun logout(): Boolean = withContext(Dispatchers.IO) {
+        db.books().deleteServerBooks()
         credentials.clear()
+        reconcileMirror()
+        val remaining = db.books().count() > 0
+        if (!remaining) prefs.setupDone = false
+        remaining
+    }
+
+    val hasSetup: Boolean get() = prefs.setupDone || account() != null
+
+    // --- Local books (without a server) ------------------------------------------------------
+
+    /** Starts the app without a server: one local book, unless books already exist. */
+    suspend fun startLocal(defaultName: String) = withContext(Dispatchers.IO) {
+        if (db.books().count() == 0) createLocalBookBlocking(defaultName)
+        prefs.setupDone = true
+    }
+
+    suspend fun createLocalBook(name: String): Long = withContext(Dispatchers.IO) { createLocalBookBlocking(name) }
+
+    private fun createLocalBookBlocking(name: String): Long =
+        db.books().insert(BookEntity(url = BookEntity.LOCAL_PREFIX + UUID.randomUUID(), name = name.trim(), color = db.books().count() % 8))
+
+    suspend fun renameBook(bookId: Long, name: String) = withContext(Dispatchers.IO) { db.books().rename(bookId, name.trim()) }
+
+    /** Deletes a local book with all its contacts. Server books are removed through the book selection instead. */
+    suspend fun deleteLocalBook(bookId: Long) = withContext(Dispatchers.IO) {
+        val book = db.books().get(bookId) ?: return@withContext
+        if (!book.isLocal) return@withContext
+        db.books().delete(bookId)
+        reconcileMirror()
+    }
+
+    /** All contacts of a book as one `.vcf` text, as a backup or to move elsewhere. */
+    suspend fun exportBook(bookId: Long): String = withContext(Dispatchers.IO) {
+        db.contacts().allOfBook(bookId).joinToString("") { it.vcard.trimEnd() + "\r\n" }
+    }
+
+    /** Sets or clears the per-contact override of „visible to other apps“. */
+    suspend fun setContactVisibility(contactId: Long, visibility: String?) {
+        val loaded = load(contactId) ?: return
+        save(loaded.entity.bookId, loaded.data.copy(visibility = visibility), contactId)
+    }
+
+    /** Refreshes all derived columns after an update of the app. */
+    suspend fun reindexAll() = withContext(Dispatchers.IO) {
+        for (entity in db.contacts().all()) indexer.store(entity)
         reconcileMirror()
     }
 
@@ -157,6 +204,7 @@ class ContactRepository(
     }
 
     private fun afterLocalChange() {
+        db.contacts().settleLocalBooks()
         reconcileMirror()
         onLocalChange()
     }
@@ -212,6 +260,7 @@ class ContactRepository(
             val conflicts = ArrayList<String>()
             var error: String? = null
             for (book in db.books().all()) {
+                if (book.isLocal) continue
                 try {
                     val report = engine.syncBook(StoredBook(book.id, book.url, book.syncToken))
                     up += report.uploaded

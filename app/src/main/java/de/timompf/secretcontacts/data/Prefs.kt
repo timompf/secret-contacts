@@ -13,6 +13,21 @@ class Prefs(private val context: Context) {
         get() = prefs.getBoolean("directory", false)
         set(value) = prefs.edit().putBoolean("directory", value).apply()
 
+    /** True once the first setup is finished, with or without a server. */
+    var setupDone: Boolean
+        get() = prefs.getBoolean("setupDone", false)
+        set(value) = prefs.edit().putBoolean("setupDone", value).apply()
+
+    /** LAST, FIRST, ORG or RECENT. */
+    var sortMode: String
+        get() = prefs.getString("sortMode", "LAST") ?: "LAST"
+        set(value) = prefs.edit().putString("sortMode", value).apply()
+
+    /** Version of the derived columns; a lower stored value triggers a re-index. */
+    var indexVersion: Int
+        get() = prefs.getInt("indexVersion", 0)
+        set(value) = prefs.edit().putInt("indexVersion", value).apply()
+
     var lastConflicts: String
         get() = prefs.getString("conflicts", "").orEmpty()
         set(value) = prefs.edit().putString("conflicts", value).apply()

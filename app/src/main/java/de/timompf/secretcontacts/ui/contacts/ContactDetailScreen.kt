@@ -1,6 +1,9 @@
 package de.timompf.secretcontacts.ui.contacts
 
+import android.Manifest
 import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -29,6 +32,8 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.SimCard
@@ -43,6 +48,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,6 +77,7 @@ import de.timompf.secretcontacts.R
 import de.timompf.secretcontacts.calls.Dialer
 import de.timompf.secretcontacts.calls.Sims
 import de.timompf.secretcontacts.core.model.ValueType
+import de.timompf.secretcontacts.core.model.Visibility
 import de.timompf.secretcontacts.core.phone.PhoneNumbers
 import de.timompf.secretcontacts.ui.common.Avatar
 import de.timompf.secretcontacts.ui.common.BookBadge
@@ -111,6 +118,10 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
     var confirmDelete by remember { mutableStateOf(false) }
     var chooseTarget by remember { mutableStateOf(false) }
     var chooseSim by remember { mutableStateOf(false) }
+    var chooseVisibility by remember { mutableStateOf(false) }
+    val contactsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result.values.all { it }) scope.launch { app.repository.setContactVisibility(id, Visibility.VISIBLE) }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -169,7 +180,7 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
                 }
                 if (book != null) {
                     Spacer(Modifier.height(8.dp))
-                    BookBadge(book)
+                    BookBadge(book, hidden = !Visibility.effective(data.visibility, book.visibleToOtherApps))
                 }
             }
 
@@ -248,6 +259,40 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
                 }
             }
 
+            if (book != null) {
+                SectionCard(stringResource(R.string.section_visibility)) {
+                    val bookState = stringResource(if (book.visibleToOtherApps) R.string.book_visible_short else R.string.book_hidden_short)
+                    ListItem(
+                        headlineContent = {
+                            Text(
+                                when (data.visibility) {
+                                    Visibility.VISIBLE -> stringResource(R.string.visibility_always_visible)
+                                    Visibility.HIDDEN -> stringResource(R.string.visibility_always_hidden)
+                                    else -> stringResource(R.string.visibility_like_book, bookState)
+                                },
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                stringResource(
+                                    if (Visibility.effective(data.visibility, book.visibleToOtherApps)) R.string.visibility_effect_visible
+                                    else R.string.visibility_effect_hidden,
+                                ),
+                            )
+                        },
+                        leadingContent = {
+                            if (Visibility.effective(data.visibility, book.visibleToOtherApps)) {
+                                Icon(Icons.Filled.Visibility, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                            }
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable { chooseVisibility = true },
+                    )
+                }
+            }
+
             if (current.state != "SYNCED") {
                 Text(
                     stringResource(R.string.pending_upload),
@@ -289,6 +334,41 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
                     onBack()
                 }
             },
+        )
+    }
+    if (chooseVisibility && book != null) {
+        val bookState = stringResource(if (book.visibleToOtherApps) R.string.book_visible_short else R.string.book_hidden_short)
+        val options = listOf(
+            null to stringResource(R.string.visibility_like_book, bookState),
+            Visibility.VISIBLE to stringResource(R.string.visibility_always_visible),
+            Visibility.HIDDEN to stringResource(R.string.visibility_always_hidden),
+        )
+        AlertDialog(
+            onDismissRequest = { chooseVisibility = false },
+            title = { Text(stringResource(R.string.section_visibility)) },
+            text = {
+                Column {
+                    for ((value, label) in options) {
+                        ListItem(
+                            headlineContent = { Text(label) },
+                            leadingContent = { RadioButton(selected = data?.visibility == value, onClick = null) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                chooseVisibility = false
+                                if (value == Visibility.VISIBLE && !app.mirror.hasPermission()) {
+                                    // Showing a contact to other apps needs access to the Android contact store.
+                                    contactsPermission.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS))
+                                } else {
+                                    scope.launch { app.repository.setContactVisibility(id, value) }
+                                }
+                            },
+                        )
+                    }
+                    Text(stringResource(R.string.visibility_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { chooseVisibility = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     if (chooseSim) {

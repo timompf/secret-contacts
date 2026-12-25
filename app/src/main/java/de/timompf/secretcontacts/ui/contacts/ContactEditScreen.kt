@@ -115,6 +115,7 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
     var birthday by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var photo by remember { mutableStateOf<ByteArray?>(null) }
+    var visibility by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var bookMenu by remember { mutableStateOf(false) }
@@ -139,6 +140,7 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
             birthday = d.birthday?.let(::formatBirthday).orEmpty()
             note = d.note
             photo = d.photo
+            visibility = d.visibility
             loaded = true
         }
     }
@@ -167,6 +169,7 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
             birthday = birthdayIso,
             note = note.trim(),
             photo = photo,
+            visibility = visibility,
         )
         if (data.givenName.isEmpty() && data.familyName.isEmpty() && data.organization.isEmpty() && data.phones.isEmpty() && data.emails.isEmpty()) {
             error = context.getString(R.string.error_empty_contact)

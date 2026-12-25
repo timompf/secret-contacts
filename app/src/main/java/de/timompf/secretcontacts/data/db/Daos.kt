@@ -41,13 +41,19 @@ interface BookDao {
     @Query("DELETE FROM books WHERE id = :id")
     fun delete(id: Long)
 
-    @Query("DELETE FROM books")
-    fun deleteAll()
+    @Query("UPDATE books SET name = :name WHERE id = :id")
+    fun rename(id: Long, name: String)
+
+    @Query("DELETE FROM books WHERE url NOT LIKE 'local:%'")
+    fun deleteServerBooks()
+
+    @Query("SELECT COUNT(*) FROM books")
+    fun count(): Int
 }
 
 @Dao
 interface ContactDao {
-    @Query("SELECT id, bookId, displayName, sortKey, organization, searchText FROM contacts WHERE state != 'DELETED' ORDER BY sortKey")
+    @Query("SELECT id, bookId, displayName, sortKey, organization, searchText, visibility, sortKeyGiven FROM contacts WHERE state != 'DELETED' ORDER BY sortKey")
     fun observeRows(): Flow<List<ContactRow>>
 
     @Query("SELECT * FROM contacts WHERE id = :id AND state != 'DELETED'")
@@ -67,6 +73,13 @@ interface ContactDao {
 
     @Query("SELECT * FROM contacts WHERE bookId = :bookId AND state != 'DELETED'")
     fun allOfBook(bookId: Long): List<ContactEntity>
+
+    @Query("SELECT * FROM contacts")
+    fun all(): List<ContactEntity>
+
+    /** Contacts of local books have nothing to upload. */
+    @Query("UPDATE contacts SET state = 'SYNCED' WHERE state IN ('NEW', 'DIRTY') AND bookId IN (SELECT id FROM books WHERE url LIKE 'local:%')")
+    fun settleLocalBooks()
 
     @Query("SELECT COUNT(*) FROM contacts WHERE state != 'SYNCED'")
     fun observePendingCount(): Flow<Int>
@@ -99,19 +112,20 @@ interface ContactDao {
     fun deletePhones(contactId: Long)
 
     @Query(
-        "SELECT p.matchKey AS matchKey, c.id AS contactId, c.displayName AS displayName, c.bookId AS bookId, c.sim AS sim " +
+        "SELECT p.matchKey AS matchKey, c.id AS contactId, c.displayName AS displayName, c.bookId AS bookId, c.sim AS sim, c.visibility AS visibility " +
             "FROM phones p JOIN contacts c ON c.id = p.contactId WHERE p.matchKey = :key AND c.state != 'DELETED' LIMIT 1",
     )
     fun ownerOf(key: String): NumberOwner?
 
     @Query(
-        "SELECT p.matchKey AS matchKey, c.id AS contactId, c.displayName AS displayName, c.bookId AS bookId, c.sim AS sim " +
+        "SELECT p.matchKey AS matchKey, c.id AS contactId, c.displayName AS displayName, c.bookId AS bookId, c.sim AS sim, c.visibility AS visibility " +
             "FROM phones p JOIN contacts c ON c.id = p.contactId WHERE c.state != 'DELETED'",
     )
     fun observeOwners(): Flow<List<NumberOwner>>
 
     @Query(
-        "SELECT c.id AS id, c.bookId AS bookId, c.uid AS uid, c.contentHash AS contentHash, b.visibleToOtherApps AS visible " +
+        "SELECT c.id AS id, c.bookId AS bookId, c.uid AS uid, c.contentHash AS contentHash, " +
+            "CASE WHEN c.visibility = 'VISIBLE' THEN 1 WHEN c.visibility = 'HIDDEN' THEN 0 ELSE b.visibleToOtherApps END AS visible " +
             "FROM contacts c JOIN books b ON b.id = c.bookId WHERE c.state != 'DELETED'",
     )
     fun mirrorRows(): List<MirrorRow>
