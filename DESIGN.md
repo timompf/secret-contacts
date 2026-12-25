@@ -48,6 +48,15 @@ Text auf Fläche erreicht überall mindestens 4,5:1. Verpasste Anrufe nutzen `er
 
 Avatare: Anfangsbuchstaben auf einer von sechs gedeckten Flächen, fest aus dem Namen abgeleitet. Kontaktbücher bekommen eine von acht wählbaren Farben als kleinen Punkt.
 
+## App-Symbol
+
+**Kontaktbuch mit Schlüsselloch.** Das Schlüsselloch ist zugleich eine Person: Kopf und Schultern. Ein Zeichen sagt damit beides, „Kontakte“ und „versteckt“.
+
+- Buch weiß, Hintergrund `primary` (`#0B6B66`), Registerlaschen in `#C5BFFF`, der Farbe für „versteckt“. Flach, ohne Verlauf und Schatten.
+- Das Schlüsselloch ist ausgespart, damit dieselbe Datei auch als einfarbiges Symbol (Android 13+) funktioniert.
+- Alle Teile liegen im sicheren Bereich (66 dp Durchmesser), also in jeder Symbolform vollständig sichtbar.
+- Das Benachrichtigungssymbol nutzt dieselbe Form einfarbig in 24 dp.
+
 ## Schrift
 
 Systemschrift (Roboto), keine eingebetteten Schriften. Material-3-Skala mit diesen Rollen:
