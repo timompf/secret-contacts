@@ -8,7 +8,6 @@ libphonenumber = "8.13.52"
 lifecycle = "2.8.7"
 navigation = "2.8.5"
 activity = "1.9.3"
-datastore = "1.1.1"
 coroutines = "1.9.0"
 junit = "4.13.2"
 
@@ -32,4 +31,3 @@ room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
-datastore = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }

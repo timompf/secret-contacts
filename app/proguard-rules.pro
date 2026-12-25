@@ -1,0 +1,12 @@
+# vCard and phone number libraries load classes and resources by name.
+-keep class ezvcard.** { *; }
+-keep class com.google.i18n.phonenumbers.** { *; }
+-dontwarn ezvcard.**
+-dontwarn org.jsoup.**
+-dontwarn com.fasterxml.jackson.**
+-dontwarn freemarker.**
+-dontwarn org.w3c.dom.bootstrap.**
+-dontwarn okhttp3.internal.platform.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

@@ -1,0 +1,229 @@
+package de.timompf.secretcontacts.data
+
+import de.timompf.secretcontacts.core.dav.DavClient
+import de.timompf.secretcontacts.core.dav.DavException
+import de.timompf.secretcontacts.core.dav.RemoteBook
+import de.timompf.secretcontacts.core.importer.ImportPlan
+import de.timompf.secretcontacts.core.importer.VcfImporter
+import de.timompf.secretcontacts.core.model.ContactData
+import de.timompf.secretcontacts.core.phone.PhoneNumbers
+import de.timompf.secretcontacts.core.sync.StoredBook
+import de.timompf.secretcontacts.core.sync.SyncEngine
+import de.timompf.secretcontacts.core.sync.SyncState
+import de.timompf.secretcontacts.core.vcard.VCardMapper
+import de.timompf.secretcontacts.data.db.AppDatabase
+import de.timompf.secretcontacts.data.db.BookEntity
+import de.timompf.secretcontacts.data.db.ContactEntity
+import de.timompf.secretcontacts.data.db.ContactRow
+import de.timompf.secretcontacts.data.db.NumberOwner
+import de.timompf.secretcontacts.mirror.ContactsMirror
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import java.util.UUID
+
+data class SyncStatus(val running: Boolean = false, val message: String? = null, val failed: Boolean = false)
+
+data class SyncSummary(val uploaded: Int, val downloaded: Int, val deleted: Int, val conflicts: List<String>, val error: String?)
+
+data class LoadedContact(val entity: ContactEntity, val data: ContactData)
+
+/** Single entry point for everything that reads or changes contacts. */
+class ContactRepository(
+    private val db: AppDatabase,
+    private val credentials: Credentials,
+    private val prefs: Prefs,
+    private val mirror: ContactsMirror,
+    private val onLocalChange: () -> Unit,
+) {
+    private val http = OkHttpClient()
+    private val indexer = ContactIndexer(db) { prefs.region() }
+    private val syncMutex = Mutex()
+    private val _status = MutableStateFlow(SyncStatus())
+
+    val status: StateFlow<SyncStatus> = _status
+    val books: Flow<List<BookEntity>> = db.books().observeAll()
+    val rows: Flow<List<ContactRow>> = db.contacts().observeRows()
+    val owners: Flow<List<NumberOwner>> = db.contacts().observeOwners()
+    val pendingCount: Flow<Int> = db.contacts().observePendingCount()
+
+    fun account(): Account? = credentials.load()
+
+    fun observeContact(id: Long): Flow<ContactEntity?> = db.contacts().observe(id)
+
+    // --- Account and books -------------------------------------------------------------------
+
+    /** Checks the login and returns the address books found on the server. */
+    suspend fun discover(url: String, username: String, password: String): List<RemoteBook> = withContext(Dispatchers.IO) {
+        DavClient(url, username, password, http).discoverBooks()
+    }
+
+    suspend fun discoverWithSavedAccount(): List<RemoteBook> {
+        val account = credentials.load() ?: throw DavException(DavException.Kind.UNAUTHORIZED, "Kein Konto eingerichtet.")
+        return discover(account.url, account.username, account.password)
+    }
+
+    /** Saves the login and makes exactly [selected] the synced books. Books no longer selected are removed from the device. */
+    suspend fun applyBookSelection(account: Account, selected: List<RemoteBook>) = withContext(Dispatchers.IO) {
+        credentials.save(account)
+        val existing = db.books().all()
+        val wanted = selected.map { it.url }.toSet()
+        for (book in existing) if (book.url !in wanted) db.books().delete(book.id)
+        val known = existing.map { it.url }.toSet()
+        var color = existing.size
+        for (remote in selected) {
+            if (remote.url in known) continue
+            db.books().insert(BookEntity(url = remote.url, name = remote.displayName, color = color++ % 8))
+        }
+        mirror.reconcile()
+    }
+
+    suspend fun logout() = withContext(Dispatchers.IO) {
+        db.books().deleteAll()
+        credentials.clear()
+        mirror.reconcile()
+    }
+
+    suspend fun setVisible(bookId: Long, visible: Boolean) = withContext(Dispatchers.IO) {
+        db.books().setVisible(bookId, visible)
+        mirror.reconcile()
+    }
+
+    suspend fun setBookSim(bookId: Long, sim: String?) = withContext(Dispatchers.IO) { db.books().setDefaultSim(bookId, sim) }
+
+    suspend fun setBookColor(bookId: Long, color: Int) = withContext(Dispatchers.IO) { db.books().setColor(bookId, color) }
+
+    suspend fun setContactSim(contactId: Long, sim: String?) = withContext(Dispatchers.IO) { db.contacts().setSim(contactId, sim) }
+
+    // --- Contacts ----------------------------------------------------------------------------
+
+    suspend fun load(id: Long): LoadedContact? = withContext(Dispatchers.IO) {
+        val entity = db.contacts().get(id) ?: return@withContext null
+        val data = runCatching { VCardMapper.parse(entity.vcard) }.getOrNull() ?: return@withContext null
+        LoadedContact(entity, data)
+    }
+
+    fun parse(entity: ContactEntity): ContactData? = runCatching { VCardMapper.parse(entity.vcard) }.getOrNull()
+
+    /** Creates a contact in [bookId] or changes [existingId]. Returns the row id. */
+    suspend fun save(bookId: Long, data: ContactData, existingId: Long?): Long = withContext(Dispatchers.IO) {
+        val existing = existingId?.let { db.contacts().get(it) }
+        val id = if (existing != null) {
+            val vcard = VCardMapper.write(data.copy(uid = existing.uid), existing.vcard)
+            val state = if (existing.href == null) SyncState.NEW else SyncState.DIRTY
+            indexer.store(existing.copy(vcard = vcard, state = state.name))
+        } else {
+            val withUid = data.copy(uid = UUID.randomUUID().toString())
+            val vcard = VCardMapper.write(withUid, null)
+            indexer.store(
+                ContactEntity(bookId = bookId, uid = withUid.uid, vcard = vcard, state = SyncState.NEW.name, displayName = "", sortKey = ""),
+                withUid,
+            )
+        }
+        afterLocalChange()
+        id
+    }
+
+    suspend fun delete(ids: Collection<Long>) = withContext(Dispatchers.IO) {
+        db.runInTransaction { ids.forEach(::deleteRow) }
+        afterLocalChange()
+    }
+
+    /** Moves contacts to another book: created there, deleted in the old one. */
+    suspend fun move(ids: Collection<Long>, targetBookId: Long) = withContext(Dispatchers.IO) {
+        db.runInTransaction {
+            for (id in ids) {
+                val entity = db.contacts().get(id) ?: continue
+                if (entity.bookId == targetBookId) continue
+                indexer.store(entity.copy(id = 0, bookId = targetBookId, href = null, etag = null, state = SyncState.NEW.name))
+                deleteRow(id)
+            }
+        }
+        afterLocalChange()
+    }
+
+    private fun deleteRow(id: Long) {
+        val entity = db.contacts().get(id) ?: return
+        if (entity.href == null) db.contacts().delete(id) else db.contacts().markDeleted(id)
+    }
+
+    private fun afterLocalChange() {
+        mirror.reconcile()
+        onLocalChange()
+    }
+
+    /** Finds the contact a phone number belongs to. Blocking, call from a background thread. */
+    fun ownerOf(number: String): NumberOwner? {
+        val key = PhoneNumbers.matchKey(number, prefs.region())
+        if (key.isEmpty()) return null
+        return db.contacts().ownerOf(key)
+    }
+
+    fun book(id: Long): BookEntity? = db.books().get(id)
+
+    fun matchKey(number: String): String = PhoneNumbers.matchKey(number, prefs.region())
+
+    // --- Import ------------------------------------------------------------------------------
+
+    suspend fun planImport(bookId: Long, vcf: String): ImportPlan = withContext(Dispatchers.IO) {
+        val existing = db.contacts().allOfBook(bookId).mapNotNull(::parse)
+        VcfImporter.plan(vcf, existing, prefs.region())
+    }
+
+    suspend fun applyImport(bookId: Long, plan: ImportPlan) = withContext(Dispatchers.IO) {
+        db.runInTransaction {
+            for (card in plan.toCreate) {
+                indexer.store(
+                    ContactEntity(bookId = bookId, uid = card.data.uid, vcard = card.vcard, state = SyncState.NEW.name, displayName = "", sortKey = ""),
+                    card.data,
+                )
+            }
+        }
+        afterLocalChange()
+    }
+
+    // --- Sync --------------------------------------------------------------------------------
+
+    /** Syncs all books one after another. Never throws; errors end up in the summary and on the book. */
+    suspend fun syncAll(): SyncSummary = withContext(Dispatchers.IO) {
+        syncMutex.withLock {
+            val account = credentials.load()
+                ?: return@withLock SyncSummary(0, 0, 0, emptyList(), "Kein Konto eingerichtet.")
+            _status.value = SyncStatus(running = true)
+            val dav = DavClient(account.url, account.username, account.password, http)
+            val engine = SyncEngine(dav, RoomSyncStore(db, indexer))
+            var up = 0
+            var down = 0
+            var gone = 0
+            val conflicts = ArrayList<String>()
+            var error: String? = null
+            for (book in db.books().all()) {
+                try {
+                    val report = engine.syncBook(StoredBook(book.id, book.url, book.syncToken))
+                    up += report.uploaded
+                    down += report.downloaded
+                    gone += report.deleted
+                    conflicts += report.conflicts
+                    db.books().setSyncResult(book.id, System.currentTimeMillis(), null)
+                } catch (e: DavException) {
+                    error = e.message
+                    db.books().setSyncResult(book.id, book.lastSync, e.message)
+                    // Without network or with a wrong password the other books will fail the same way.
+                    if (e.kind == DavException.Kind.NETWORK || e.kind == DavException.Kind.UNAUTHORIZED) break
+                } catch (e: Exception) {
+                    error = "Unerwarteter Fehler: ${e.message}"
+                    db.books().setSyncResult(book.id, book.lastSync, error)
+                }
+            }
+            runCatching { mirror.reconcile() }
+            if (conflicts.isNotEmpty()) prefs.lastConflicts = conflicts.joinToString(", ")
+            _status.value = SyncStatus(running = false, message = error, failed = error != null)
+            SyncSummary(up, down, gone, conflicts, error)
+        }
+    }
+}

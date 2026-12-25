@@ -1,0 +1,132 @@
+package de.timompf.secretcontacts.ui
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import de.timompf.secretcontacts.App
+import de.timompf.secretcontacts.R
+import de.timompf.secretcontacts.ui.calls.CallLogScreen
+import de.timompf.secretcontacts.ui.contacts.ContactDetailScreen
+import de.timompf.secretcontacts.ui.contacts.ContactEditScreen
+import de.timompf.secretcontacts.ui.contacts.ContactListScreen
+import de.timompf.secretcontacts.ui.settings.ImportScreen
+import de.timompf.secretcontacts.ui.settings.SettingsScreen
+import de.timompf.secretcontacts.ui.setup.SetupScreen
+
+private val mainRoutes = listOf("contacts", "calls", "settings")
+
+@Composable
+fun AppNav(app: App) {
+    val nav = rememberNavController()
+    val start = remember { if (app.repository.account() == null) "setup" else "contacts" }
+    val entry by nav.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+
+    fun openEdit(id: Long = 0, book: Long = 0, number: String = "") {
+        nav.navigate("edit?id=$id&book=$book&number=${android.net.Uri.encode(number)}")
+    }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            if (route in mainRoutes) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    val items = listOf(
+                        Triple("contacts", Icons.Filled.Contacts, R.string.nav_contacts),
+                        Triple("calls", Icons.Filled.History, R.string.nav_calls),
+                        Triple("settings", Icons.Filled.Settings, R.string.nav_settings),
+                    )
+                    for ((target, icon, label) in items) {
+                        NavigationBarItem(
+                            selected = route == target,
+                            onClick = {
+                                nav.navigate(target) {
+                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(icon, contentDescription = null) },
+                            label = { Text(stringResource(label)) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(nav, startDestination = start, modifier = Modifier.padding(bottom = padding.calculateBottomPadding())) {
+            composable("setup") {
+                SetupScreen(app, reselect = false, onBack = null, onDone = {
+                    nav.navigate("contacts") { popUpTo("setup") { inclusive = true } }
+                })
+            }
+            composable("books") {
+                SetupScreen(app, reselect = true, onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() })
+            }
+            composable("contacts") {
+                ContactListScreen(
+                    app,
+                    onOpen = { nav.navigate("contact/$it") },
+                    onNew = { bookId -> openEdit(book = bookId) },
+                )
+            }
+            composable("calls") {
+                CallLogScreen(
+                    app,
+                    onOpenContact = { nav.navigate("contact/$it") },
+                    onCreateContact = { number -> openEdit(number = number) },
+                )
+            }
+            composable("settings") {
+                SettingsScreen(
+                    app,
+                    onImport = { nav.navigate("import") },
+                    onChangeBooks = { nav.navigate("books") },
+                    onLoggedOut = { nav.navigate("setup") { popUpTo(nav.graph.id) { inclusive = true } } },
+                )
+            }
+            composable("import") { ImportScreen(app, onBack = { nav.popBackStack() }) }
+            composable("contact/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
+                val id = backStack.arguments?.getLong("id") ?: 0
+                ContactDetailScreen(app, id, onBack = { nav.popBackStack() }, onEdit = { openEdit(id = id) })
+            }
+            composable(
+                "edit?id={id}&book={book}&number={number}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.LongType; defaultValue = 0L },
+                    navArgument("book") { type = NavType.LongType; defaultValue = 0L },
+                    navArgument("number") { type = NavType.StringType; defaultValue = "" },
+                ),
+            ) { backStack ->
+                val args = backStack.arguments
+                ContactEditScreen(
+                    app,
+                    contactId = args?.getLong("id")?.takeIf { it != 0L },
+                    initialBookId = args?.getLong("book")?.takeIf { it != 0L },
+                    initialNumber = args?.getString("number").orEmpty(),
+                    onDone = { nav.popBackStack() },
+                )
+            }
+        }
+    }
+}
