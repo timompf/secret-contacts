@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kontaktbuch mit Schlüsselloch, das zugleich eine Person ist. Siehe DESIGN.md, „App-Symbol“. -->
+<!-- Person, halb sichtbar und halb versteckt. Siehe DESIGN.md, „App-Symbol“. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -8,14 +8,13 @@
     <group
         android:scaleX="0.42"
         android:scaleY="0.42"
-        android:translateX="-11.73"
-        android:translateY="-10.68">
+        android:translateX="-10.68"
+        android:translateY="-10.26">
         <path
             android:fillColor="#FFFFFF"
-            android:pathData="M74.5,38H75.5A3.5,3.5 0 0 1 79,41.5V47.5A3.5,3.5 0 0 1 75.5,51H74.5ZM74.5,57H75.5A3.5,3.5 0 0 1 79,60.5V66.5A3.5,3.5 0 0 1 75.5,70H74.5Z" />
+            android:pathData="M52.4,29.6A12,12 0 0 0 52.4,53.4ZM52.4,57.03C41.2,57.4 32,62.3 32,71V73.5A3,3 0 0 0 35,76.5H52.4Z" />
         <path
             android:fillColor="#FFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M42,30H64A8,8 0 0 1 72,38V70A8,8 0 0 1 64,78H42A8,8 0 0 1 34,70V38A8,8 0 0 1 42,30ZM53,38.5A7.5,7.5 0 0 1 57,52.3L62.2,65.6A3,3 0 0 1 59.4,69.7H46.6A3,3 0 0 1 43.8,65.6L49,52.3A7.5,7.5 0 0 1 53,38.5Z" />
+            android:pathData="M55.6,29.6A12,12 0 0 1 55.6,53.4ZM55.6,57.03C66.8,57.4 76,62.3 76,71V73.5A3,3 0 0 1 73,76.5H55.6Z" />
     </group>
 </vector>

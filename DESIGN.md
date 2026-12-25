@@ -50,10 +50,17 @@ Avatare: Anfangsbuchstaben auf einer von sechs gedeckten Flächen, fest aus dem 
 
 ## App-Symbol
 
-**Kontaktbuch mit Schlüsselloch.** Das Schlüsselloch ist zugleich eine Person: Kopf und Schultern. Ein Zeichen sagt damit beides, „Kontakte“ und „versteckt“.
+**Person, halb sichtbar und halb versteckt.** Ein gerader Schnitt teilt Kopf und Schultern in zwei Hälften: links der Kontakt, den andere Apps sehen, rechts der versteckte.
 
-- Buch weiß, Hintergrund `primary` (`#0B6B66`), Registerlaschen in `#C5BFFF`, der Farbe für „versteckt“. Flach, ohne Verlauf und Schatten.
-- Das Schlüsselloch ist ausgespart, damit dieselbe Datei auch als einfarbiges Symbol (Android 13+) funktioniert.
+| Teil | Farbe |
+|---|---|
+| Hintergrund | `#FFC93C` |
+| Sichtbare Hälfte (links) | `#1F1B16` |
+| Versteckte Hälfte (rechts) | `#A8620A` |
+
+- Sonnengelb ist nur die Farbe des Symbols, von Timon gewählt. Die Oberfläche bleibt bei der Palette oben.
+- Flach, gerade Schnittkanten, ohne Verlauf und Schatten.
+- Der Spalt zwischen den Hälften ist ausgespart, damit dieselbe Datei auch als einfarbiges Symbol (Android 13+) funktioniert.
 - Alle Teile liegen im sicheren Bereich (66 dp Durchmesser), also in jeder Symbolform vollständig sichtbar.
 - Das Benachrichtigungssymbol nutzt dieselbe Form einfarbig in 24 dp.
 
