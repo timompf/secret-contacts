@@ -1,6 +1,6 @@
 # Kontakt-App für Android mit Baïkal-Abgleich: Design
 
-Stand: 2026-12-25. Status: Entwurf, wartet auf Freigabe.
+Stand: 2026-12-25. Status: zur Freigabe vorgelegt.
 
 Kennzeichnung: **[T]** hat Timon so festgelegt. **[V]** ist ein Vorschlag bzw. eine Festlegung von Claude und darf korrigiert werden.
 
@@ -20,6 +20,7 @@ Der Grund: Apps mit Kontakte-Berechtigung sollen nicht das ganze Adressbuch zu s
 - Versteckte Kontakte: Name bei eingehenden Anrufen, Anrufen und SMS aus der App heraus.
 - Eigener Anrufverlauf in der App, der auch Namen versteckter Kontakte zeigt.
 - Zwei SIM-Karten: Auswahl beim Anruf, optionale Standard-SIM pro Buch und pro Kontakt.
+- Import vorhandener Kontakte aus einer Exportdatei (z. B. aus Google Kontakte) in ein gewähltes Buch.
 
 **Nicht-Ziele [V]**
 
@@ -38,7 +39,9 @@ Der Grund: Apps mit Kontakte-Berechtigung sollen nicht das ganze Adressbuch zu s
 
 ## 3. Rahmenbedingungen
 
-- Gerät: Android 15, Google-Kontakte-App. **[T]** Als Telefon-App wird Google Telefon angenommen. **[V]**
+- Gerät: OnePlus 10 Pro 5G, Android 15 (OxygenOS), Google-Kontakte-App. **[T]** Als Telefon-App wird Google Telefon angenommen, als SIMs zwei Karten. **[V]**
+- Ausgangslage: Die Kontakte liegen heute im Google-Konto und sollen von dort wegziehen. **[T]**
+- OxygenOS beendet Hintergrund-Apps strenger als reines Android. Abgleich und Anruferkennung müssen damit umgehen (Abschnitt 6.7).
 - Baïkal ist nur im Heim-WLAN und über VPN erreichbar, nicht öffentlich. **[T]**
 - Ob Baïkal per http oder https läuft und mit welchem Zertifikat, ist offen. Die App erlaubt beides und vertraut auch Zertifikaten, die der Nutzer auf dem Gerät installiert hat. **[V]**
 - Android hat nur einen gemeinsamen Kontaktspeicher. Jede App mit Kontakte-Berechtigung sieht alles darin. Verstecken geht nur, indem die Kontakte gar nicht dort liegen.
@@ -64,6 +67,15 @@ Der Grund: Apps mit Kontakte-Berechtigung sollen nicht das ganze Adressbuch zu s
 4. Pro Buch: Schalter „für andere Apps sichtbar“ (Voreinstellung: aus), Standard-SIM (Voreinstellung: keine), Farbe/Name zur Anzeige.
 
 Es gibt ein Baïkal-Konto pro Installation. **[V]** Mehrere Server sind nicht vorgesehen, das Datenmodell soll sie aber nicht verbauen.
+
+### 5.1a Import und Umzug von Google
+
+- **Import:** In den Einstellungen wählt man eine `.vcf`-Datei und ein Zielbuch. Die App zeigt die Anzahl der gefundenen Kontakte und legt sie nach Bestätigung im Buch an. Beim nächsten Abgleich gehen sie an Baïkal.
+- Kontakte, die im Zielbuch schon vorhanden sind (gleiche UID, sonst gleicher Name und gleiche Nummern), werden übersprungen und gezählt. **[V]**
+- Nach dem Import lassen sich Kontakte einzeln oder mehrere auf einmal in ein anderes Buch verschieben, um sichtbar und versteckt zu trennen. **[V]**
+- **Umzug**, als Anleitung in der App und im Repository: 1. In Google Kontakte alles als `.vcf` exportieren. 2. In der App Baïkal einrichten und die Datei importieren. 3. Prüfen, dass alles in der App und auf Baïkal angekommen ist. 4. Erst dann die Kontakte-Synchronisierung des Google-Kontos abschalten bzw. die Kontakte dort löschen. Schritt 4 macht Timon selbst, die App löscht nichts im Google-Konto.
+- Timons zweiter Vorschlag (Google direkt mit Baïkal abgleichen) entfällt, weil der Import denselben Zweck mit weniger Zwischenschritten erfüllt. **[V]**
+- Kein Export aus der App. Die Daten liegen vollständig auf Baïkal. **[V]**
 
 ### 5.2 Hauptansicht
 
@@ -189,11 +201,13 @@ Zugangsdaten liegen mit einem Schlüssel aus dem Android Keystore verschlüsselt
 
 Jede Berechtigung wird erst angefragt, wenn die zugehörige Funktion zum ersten Mal gebraucht wird. Android 15 kann bei von Hand installierten Apps einzelne Berechtigungen zunächst sperren („Eingeschränkte Einstellungen“). Die App erklärt in dem Fall den Weg zur Freigabe. Welche Berechtigungen das betrifft, wird auf dem Gerät geprüft.
 
+OnePlus: Die App bittet bei der Einrichtung darum, sie von der Akku-Optimierung auszunehmen, und erklärt die OxygenOS-Einstellung dafür. Die Anruferkennung hängt nicht davon ab, dass die App im Hintergrund läuft, weil Android den Dienst bei jedem Anruf selbst startet. Der Hintergrund-Abgleich kann trotzdem verzögert sein, deshalb gleicht die App zusätzlich bei jedem Öffnen ab.
+
 ### 6.8 Bau und Auslieferung
 
 - GitHub Actions baut bei jedem Push eine APK und hängt sie an den Lauf an. Markierte Versionen werden als Release veröffentlicht.
 - Signatur: Ein fester Signierschlüssel liegt als Actions-Secret im Repository, damit Updates über die installierte App passen. Bis das Secret gesetzt ist, baut der Lauf eine Debug-APK. Die Schritte zum Anlegen des Secrets bekommt Timon als Anleitung.
-- Tests im Lauf: Unit-Tests (vCard, Nummern, Abgleich-Logik, Spiegel-Regeln) und ein Abgleich-Test gegen einen Baïkal-Container. Anruferkennung, Overlay, SIM-Wahl und Spiegel testet Timon auf dem Gerät anhand einer Prüfliste.
+- Tests im Lauf: Unit-Tests (vCard, Nummern, Abgleich-Logik, Spiegel-Regeln) und ein Abgleich-Test gegen einen Baïkal-Container. Anruferkennung, Overlay, SIM-Wahl und Spiegel testet Timon auf dem OnePlus 10 Pro anhand einer Prüfliste.
 
 ## 7. Stufen
 
@@ -204,7 +218,7 @@ Jede Stufe endet mit einer installierbaren APK.
 3. Schalter „für andere Apps sichtbar“ mit Spiegel.
 4. Name bei eingehenden Anrufen (Overlay).
 5. Anrufverlauf, SIM-Wahl und Standard-SIM.
-6. Bearbeiten, Anlegen, Löschen, Verschieben mit Abgleich in beide Richtungen.
+6. Bearbeiten, Anlegen, Löschen, Verschieben mit Abgleich in beide Richtungen, Import aus `.vcf` mit Umzugsanleitung.
 7. Versuch: Name direkt in der Telefon-App.
 
 ## 8. Dem Erbauer überlassen
