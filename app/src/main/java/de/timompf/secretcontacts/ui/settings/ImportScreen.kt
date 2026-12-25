@@ -13,8 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,7 +42,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.timompf.secretcontacts.App
 import de.timompf.secretcontacts.R
 import de.timompf.secretcontacts.core.importer.ImportPlan
+import de.timompf.secretcontacts.ui.common.PrimaryButton
 import de.timompf.secretcontacts.ui.common.SectionCard
+import de.timompf.secretcontacts.ui.common.VisibilityIcon
+import de.timompf.secretcontacts.ui.theme.SystemBarIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -97,12 +99,13 @@ fun ImportScreen(app: App, onBack: () -> Unit) {
             TopAppBar(
                 title = { Text(stringResource(R.string.import_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.back)) }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->
+        SystemBarIcons(top = MaterialTheme.colorScheme.background, bottom = MaterialTheme.colorScheme.background)
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -125,6 +128,7 @@ fun ImportScreen(app: App, onBack: () -> Unit) {
                             Text(stringResource(if (book.visibleToOtherApps) R.string.book_visible_short else R.string.book_hidden_short))
                         },
                         leadingContent = { RadioButton(selected = bookId == book.id, onClick = null) },
+                        trailingContent = { VisibilityIcon(!book.visibleToOtherApps, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.fillMaxWidth().clickable { bookId = book.id },
                     )
@@ -148,7 +152,7 @@ fun ImportScreen(app: App, onBack: () -> Unit) {
                         }
                     }
                 }
-                Button(
+                PrimaryButton(
                     onClick = {
                         busy = true
                         scope.launch {

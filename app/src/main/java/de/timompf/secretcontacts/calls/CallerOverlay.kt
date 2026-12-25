@@ -35,6 +35,7 @@ object CallerOverlay {
         if (!canShow(context)) return
         hide(context)
         val wm = context.getSystemService(WindowManager::class.java) ?: return
+        // Dark in both themes: the window is there for hidden contacts, and hidden is always dark.
         val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), context.resources.displayMetrics).toInt()
@@ -43,28 +44,28 @@ object CallerOverlay {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(14), dp(20), dp(14))
             background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(if (night) 0xFF171C1B.toInt() else 0xFFFFFFFF.toInt())
-                setStroke(dp(1), if (night) 0xFF3F4745.toInt() else 0xFFC4C9C6.toInt())
+                cornerRadius = dp(26).toFloat()
+                setColor(if (night) 0xFF172B29.toInt() else 0xFF0E2B2A.toInt())
+                setStroke(dp(1), if (night) 0xFF263B39.toInt() else 0xFF2B4B49.toInt())
             }
             elevation = dp(6).toFloat()
         }
         box.addView(TextView(context).apply {
             text = context.getString(R.string.overlay_label, bookName)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(if (night) 0xFFC5BFFF.toInt() else 0xFF5B4FCF.toInt())
+            setTextColor(if (night) 0xFF9DB5B0.toInt() else 0xFFA6C2BD.toInt())
         })
         box.addView(TextView(context).apply {
             text = name
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(if (night) 0xFFE1E3E1.toInt() else 0xFF1A1C1B.toInt())
+            setTextColor(if (night) 0xFFE3EDEA.toInt() else 0xFFEAF3F0.toInt())
             maxLines = 2
         })
         box.addView(TextView(context).apply {
             text = context.getString(R.string.overlay_hint)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTextColor(if (night) 0xFFA9B0AD.toInt() else 0xFF5A605E.toInt())
+            setTextColor(if (night) 0xFF9DB5B0.toInt() else 0xFFA6C2BD.toInt())
         })
         box.setOnClickListener { hide(context) }
 
