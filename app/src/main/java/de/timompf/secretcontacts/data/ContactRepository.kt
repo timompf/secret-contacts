@@ -68,30 +68,34 @@ class ContactRepository(
         return discover(account.url, account.username, account.password)
     }
 
-    /** Saves the login and makes exactly [selected] the synced books. Books no longer selected are removed from the device. */
-    suspend fun applyBookSelection(account: Account, selected: List<RemoteBook>) = withContext(Dispatchers.IO) {
+    /**
+     * Saves the login and syncs the [selected] books. A book is removed from the device only when the
+     * server listed it in [discovered] and the user unticked it, never because the server was unreachable.
+     */
+    suspend fun applyBookSelection(account: Account, discovered: List<RemoteBook>, selected: List<RemoteBook>) = withContext(Dispatchers.IO) {
         credentials.save(account)
         val existing = db.books().all()
         val wanted = selected.map { it.url }.toSet()
-        for (book in existing) if (book.url !in wanted) db.books().delete(book.id)
+        val offered = discovered.map { it.url }.toSet()
+        for (book in existing) if (book.url in offered && book.url !in wanted) db.books().delete(book.id)
         val known = existing.map { it.url }.toSet()
         var color = existing.size
         for (remote in selected) {
             if (remote.url in known) continue
             db.books().insert(BookEntity(url = remote.url, name = remote.displayName, color = color++ % 8))
         }
-        mirror.reconcile()
+        reconcileMirror()
     }
 
     suspend fun logout() = withContext(Dispatchers.IO) {
         db.books().deleteAll()
         credentials.clear()
-        mirror.reconcile()
+        reconcileMirror()
     }
 
     suspend fun setVisible(bookId: Long, visible: Boolean) = withContext(Dispatchers.IO) {
         db.books().setVisible(bookId, visible)
-        mirror.reconcile()
+        reconcileMirror()
     }
 
     suspend fun setBookSim(bookId: Long, sim: String?) = withContext(Dispatchers.IO) { db.books().setDefaultSim(bookId, sim) }
@@ -153,8 +157,13 @@ class ContactRepository(
     }
 
     private fun afterLocalChange() {
-        mirror.reconcile()
+        reconcileMirror()
         onLocalChange()
+    }
+
+    /** A failing contact store must not undo or block a change that is already saved; the next run repairs the copy. */
+    private fun reconcileMirror() {
+        runCatching { mirror.reconcile() }
     }
 
     /** Finds the contact a phone number belongs to. Blocking, call from a background thread. */

@@ -113,7 +113,7 @@ fun CallLogScreen(app: App, onOpenContact: (Long) -> Unit, onCreateContact: (Str
                     icon = Icons.Filled.History,
                     text = stringResource(R.string.calls_permission_text),
                     buttonLabel = stringResource(R.string.calls_permission_button),
-                    onClick = { permission.launch(arrayOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_PHONE_STATE)) },
+                    onClick = { permission.launch(arrayOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS)) },
                     modifier = Modifier.padding(top = 48.dp),
                 )
                 entries.isEmpty() -> EmptyState(Icons.Filled.History, stringResource(R.string.calls_empty), Modifier.padding(top = 48.dp))

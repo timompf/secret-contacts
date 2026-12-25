@@ -22,7 +22,10 @@ class RoomSyncStore(private val db: AppDatabase, private val indexer: ContactInd
         }
     }
 
-    override fun markSynced(id: Long, href: String, etag: String?) = db.contacts().markSynced(id, href, etag)
+    override fun markSynced(id: Long, href: String, etag: String?, vcard: String): Boolean =
+        db.contacts().markSynced(id, href, etag, vcard) > 0
+
+    override fun attachRemote(id: Long, href: String, etag: String?): Boolean = db.contacts().attachRemote(id, href, etag) > 0
 
     override fun deleteLocal(id: Long) = db.contacts().delete(id)
 

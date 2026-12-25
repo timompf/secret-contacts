@@ -93,7 +93,7 @@ fun rememberCaller(): Caller {
                 proceed(request)
             } else {
                 waitingForPermission = request
-                permissions.launch(arrayOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE))
+                permissions.launch(arrayOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS))
             }
         }
     }

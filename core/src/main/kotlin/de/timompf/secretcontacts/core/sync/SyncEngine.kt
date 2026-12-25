@@ -29,13 +29,22 @@ class SyncEngine(private val dav: DavClient, private val store: SyncStore) {
                     val href = c.href ?: (bookUrl + fileName(c.uid))
                     try {
                         val etag = dav.put(href, c.vcard, null)
-                        store.markSynced(c.id, href, etag)
-                        if (etag == null) refetch += href
                         uploaded++
+                        if (store.markSynced(c.id, href, etag, c.vcard)) {
+                            if (etag == null) refetch += href
+                        } else if (!store.attachRemote(c.id, href, etag)) {
+                            // Removed or moved away while the upload ran: take it off the server again,
+                            // otherwise the download below would bring it back into this book.
+                            try {
+                                dav.delete(href, etag ?: "*")
+                            } catch (e: DavException) {
+                                if (e.kind != DavException.Kind.NOT_FOUND) throw e
+                            }
+                        }
                     } catch (e: DavException) {
                         if (e.kind != DavException.Kind.PRECONDITION_FAILED) throw e
                         // A card with this name already exists on the server: take that one.
-                        store.markSynced(c.id, href, null)
+                        store.attachRemote(c.id, href, null)
                         refetch += href
                         conflicts += name(c.vcard)
                     }
@@ -44,9 +53,13 @@ class SyncEngine(private val dav: DavClient, private val store: SyncStore) {
                     val href = c.href!!
                     try {
                         val etag = dav.put(href, c.vcard, c.etag ?: "*")
-                        store.markSynced(c.id, href, etag)
-                        if (etag == null) refetch += href
                         uploaded++
+                        if (store.markSynced(c.id, href, etag, c.vcard)) {
+                            if (etag == null) refetch += href
+                        } else {
+                            // Edited or deleted again during the upload: keep that change for the next run.
+                            store.attachRemote(c.id, href, etag)
+                        }
                     } catch (e: DavException) {
                         when (e.kind) {
                             DavException.Kind.PRECONDITION_FAILED -> {
