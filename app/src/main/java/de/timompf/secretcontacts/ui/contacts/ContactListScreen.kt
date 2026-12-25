@@ -202,7 +202,7 @@ fun ContactListScreen(app: App, onOpen: (Long) -> Unit, onNew: (Long) -> Unit) {
                         val letter = letterOf(row)
                         if (letter != lastLetter) {
                             lastLetter = letter
-                            item(key = "h-$letter") { LetterHeader(letter) }
+                            item(key = "h-$letter-${row.id}") { LetterHeader(letter) }
                         }
                         item(key = row.id) {
                             ContactListItem(

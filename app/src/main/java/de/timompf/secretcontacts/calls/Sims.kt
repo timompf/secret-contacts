@@ -22,8 +22,9 @@ object Sims {
         val telecom = context.getSystemService(TelecomManager::class.java) ?: return emptyList()
         return try {
             telecom.callCapablePhoneAccounts.mapIndexed { index, handle ->
-                val account = telecom.getPhoneAccount(handle)
-                val label = account?.label?.toString()?.takeIf { it.isNotBlank() } ?: "SIM ${index + 1}"
+                // The label needs a further permission on some versions; the SIM itself is usable without it.
+                val label = runCatching { telecom.getPhoneAccount(handle)?.label?.toString() }.getOrNull()
+                    ?.takeIf { it.isNotBlank() } ?: "SIM ${index + 1}"
                 SimInfo(handle.id, label, handle)
             }
         } catch (e: SecurityException) {

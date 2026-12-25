@@ -36,8 +36,19 @@ class InMemorySyncStore : SyncStore {
         val id = existing?.id ?: nextId++
         rows[id] = StoredContact(id, bookId, uid, href, etag, vcard, SyncState.SYNCED)
     }
-    override fun markSynced(id: Long, href: String, etag: String?) {
-        rows[id] = rows[id]!!.copy(href = href, etag = etag, state = SyncState.SYNCED)
+    var beforeMarkSynced: (() -> Unit)? = null
+    override fun markSynced(id: Long, href: String, etag: String?, vcard: String): Boolean {
+        beforeMarkSynced?.invoke()
+        beforeMarkSynced = null
+        val row = rows[id] ?: return false
+        if (row.vcard != vcard || row.state == SyncState.DELETED) return false
+        rows[id] = row.copy(href = href, etag = etag, state = SyncState.SYNCED)
+        return true
+    }
+    override fun attachRemote(id: Long, href: String, etag: String?): Boolean {
+        val row = rows[id] ?: return false
+        rows[id] = row.copy(href = href, etag = etag, state = if (row.state == SyncState.NEW) SyncState.DIRTY else row.state)
+        return true
     }
     override fun deleteLocal(id: Long) { rows.remove(id) }
     override fun setSyncToken(bookId: Long, token: String?) { this.token = token }
@@ -149,6 +160,26 @@ class SyncEngineTest {
         assertEquals(1, report.conflicts.size)
         assertEquals(SyncState.SYNCED, store.byUid("a")!!.state)
         assertTrue(store.byUid("a")!!.vcard.contains("Server"))
+    }
+
+    @Test
+    fun contactRemovedDuringUploadDoesNotComeBack() {
+        val id = store.add("neu", vcard("neu", "Neu", "N"), SyncState.NEW)
+        store.beforeMarkSynced = { store.rows.remove(id) }
+        sync()
+        assertTrue(store.rows.isEmpty())
+        assertNull(fake.cards[fake.bookPath + "neu.vcf"])
+    }
+
+    @Test
+    fun contactEditedDuringUploadStaysPending() {
+        val id = store.add("neu", vcard("neu", "Neu", "N"), SyncState.NEW)
+        store.beforeMarkSynced = { store.rows[id] = store.rows[id]!!.copy(vcard = vcard("neu", "Später", "N")) }
+        sync()
+        assertEquals(SyncState.DIRTY, store.rows[id]!!.state)
+        sync()
+        assertEquals(SyncState.SYNCED, store.rows[id]!!.state)
+        assertTrue(fake.cards[fake.bookPath + "neu.vcf"]!!.second.contains("Später"))
     }
 
     @Test

@@ -38,10 +38,15 @@ class ContactsMirror(private val context: Context, private val db: AppDatabase) 
     /** Brings the Android contact store in line with the database. Safe to call at any time and from any thread except main. */
     @Synchronized
     fun reconcile() {
-        if (!hasPermission()) return
         val rows = db.contacts().mirrorRows()
         val anyVisible = rows.any { it.visible } || db.books().all().any { it.visibleToOtherApps }
         val manager = AccountManager.get(context)
+        if (!hasPermission()) {
+            // Without the contacts permission single entries cannot be removed. Removing the app's own
+            // account needs no permission and makes Android drop everything that belongs to it.
+            if (!anyVisible) manager.getAccountsByType(ACCOUNT_TYPE).forEach { runCatching { manager.removeAccountExplicitly(it) } }
+            return
+        }
         val account = Account(accountName, ACCOUNT_TYPE)
         val exists = manager.getAccountsByType(ACCOUNT_TYPE).isNotEmpty()
         if (!anyVisible && !exists) return
@@ -89,6 +94,8 @@ class ContactsMirror(private val context: Context, private val db: AppDatabase) 
             for (sourceId in plan.insert + plan.update) {
                 val contactId = contactIds[sourceId] ?: continue
                 val entity = db.contacts().get(contactId) ?: continue
+                // Check again right before writing: the book may have been hidden while this loop runs.
+                if (entity.state == "DELETED" || db.books().get(entity.bookId)?.visibleToOtherApps != true) continue
                 val data = runCatching { VCardMapper.parse(entity.vcard) }.getOrNull() ?: continue
                 runCatching { insert(account, sourceId, entity.contentHash, data) }
             }

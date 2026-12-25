@@ -228,7 +228,7 @@ fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, on
                     stringResource(if (Sims.hasPermission(context)) R.string.perm_phone_on else R.string.perm_phone_off),
                     ok = remember(tick) { Sims.hasPermission(context) },
                 ) {
-                    phonePermission.launch(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.CALL_PHONE, Manifest.permission.READ_CALL_LOG))
+                    phonePermission.launch(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS, Manifest.permission.CALL_PHONE, Manifest.permission.READ_CALL_LOG))
                 }
                 StatusRow(
                     stringResource(R.string.perm_battery),

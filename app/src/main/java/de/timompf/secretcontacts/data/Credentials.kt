@@ -16,7 +16,19 @@ data class Account(val url: String, val username: String, val password: String)
 class Credentials(context: Context) {
     private val prefs = context.getSharedPreferences("account", Context.MODE_PRIVATE)
 
+    @Volatile private var cached: Account? = null
+    @Volatile private var cacheValid = false
+
+    /** The saved login. Decrypted once and then kept in memory. */
     fun load(): Account? {
+        if (cacheValid) return cached
+        return read().also {
+            cached = it
+            cacheValid = true
+        }
+    }
+
+    private fun read(): Account? {
         val url = prefs.getString("url", null) ?: return null
         val user = prefs.getString("user", null) ?: return null
         val secret = prefs.getString("secret", null) ?: return null
@@ -30,10 +42,14 @@ class Credentials(context: Context) {
             .putString("user", account.username)
             .putString("secret", encrypt(account.password))
             .apply()
+        cached = account
+        cacheValid = true
     }
 
     fun clear() {
         prefs.edit().clear().apply()
+        cached = null
+        cacheValid = true
     }
 
     private fun key(): SecretKey {

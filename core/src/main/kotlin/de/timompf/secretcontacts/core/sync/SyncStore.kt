@@ -26,7 +26,17 @@ interface SyncStore {
     /** Stores the server version, replacing whatever is there for that href. The result is SYNCED. */
     fun upsertFromServer(bookId: Long, href: String, etag: String, vcard: String)
 
-    fun markSynced(id: Long, href: String, etag: String?)
+    /**
+     * Marks the contact as uploaded, but only if it still holds exactly [vcard]. Returns false when the
+     * contact was edited or removed while the upload was running.
+     */
+    fun markSynced(id: Long, href: String, etag: String?, vcard: String): Boolean
+
+    /**
+     * Records where an uploaded contact lives on the server without touching its pending change.
+     * Returns false when the contact no longer exists locally.
+     */
+    fun attachRemote(id: Long, href: String, etag: String?): Boolean
 
     fun deleteLocal(id: Long)
 

@@ -77,8 +77,11 @@ interface ContactDao {
     @Update
     fun update(contact: ContactEntity)
 
-    @Query("UPDATE contacts SET href = :href, etag = :etag, state = 'SYNCED' WHERE id = :id")
-    fun markSynced(id: Long, href: String, etag: String?)
+    @Query("UPDATE contacts SET href = :href, etag = :etag, state = 'SYNCED' WHERE id = :id AND vcard = :vcard AND state != 'DELETED'")
+    fun markSynced(id: Long, href: String, etag: String?, vcard: String): Int
+
+    @Query("UPDATE contacts SET href = :href, etag = :etag, state = CASE WHEN state = 'NEW' THEN 'DIRTY' ELSE state END WHERE id = :id")
+    fun attachRemote(id: Long, href: String, etag: String?): Int
 
     @Query("UPDATE contacts SET state = 'DELETED' WHERE id = :id")
     fun markDeleted(id: Long)

@@ -99,6 +99,8 @@ fun SetupScreen(app: App, reselect: Boolean, onBack: (() -> Unit)?, onDone: () -
 
     LaunchedEffect(Unit) {
         if (reselect && saved != null) connect(saved)
+        // The list of found books does not survive a restart of the screen: start over.
+        if (!reselect && step == 1 && found.isEmpty()) step = 0
     }
 
     Scaffold(
@@ -202,7 +204,7 @@ fun SetupScreen(app: App, reselect: Boolean, onBack: (() -> Unit)?, onDone: () -
                                 busy = true
                                 scope.launch {
                                     try {
-                                        app.repository.applyBookSelection(login, found.filter { it.url in selected })
+                                        app.repository.applyBookSelection(login, found, found.filter { it.url in selected })
                                         app.scope.launch { app.repository.syncAll() }
                                         if (reselect) onDone() else step = 2
                                     } catch (e: Exception) {
@@ -212,7 +214,7 @@ fun SetupScreen(app: App, reselect: Boolean, onBack: (() -> Unit)?, onDone: () -
                                     }
                                 }
                             },
-                            enabled = !busy && (selected.isNotEmpty() || reselect),
+                            enabled = !busy && found.isNotEmpty() && selected.isNotEmpty(),
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text(stringResource(if (reselect) R.string.save else R.string.next)) }
                     }
