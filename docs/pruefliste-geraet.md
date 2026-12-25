@@ -1,0 +1,37 @@
+# Prüfliste für das Gerät (OnePlus 10 Pro, Android 15)
+
+Diese Punkte lassen sich nur auf dem Handy prüfen. Bitte einmal durchgehen und melden, was nicht klappt.
+
+## Berechtigungen (Einstellungen → Anrufe)
+
+- [ ] „Name bei eingehenden Anrufen“: App als Anrufer-ID-App festlegen.
+- [ ] „Fenster über der Telefon-App“: Einblenden über anderen Apps erlauben.
+- [ ] „Telefon und Anrufliste“ erlauben.
+- [ ] „Abgleich im Hintergrund“: von der Akku-Optimierung ausnehmen. Zusätzlich in OxygenOS unter Einstellungen → Akku → Akku-Optimierung die App auf „Nicht optimieren“ stellen und in der App-Übersicht das Schloss-Symbol setzen.
+- [ ] Lässt sich eine Berechtigung nicht erteilen: App-Info öffnen, oben rechts die drei Punkte, „Eingeschränkte Einstellungen zulassen“.
+
+## Abgleich
+
+- [ ] Einrichtung findet beide Adressbücher.
+- [ ] Kontakt in der Baïkal-Weboberfläche ändern, in der App abgleichen: Änderung erscheint.
+- [ ] Kontakt in der App ändern, abgleichen: Änderung steht auf dem Server.
+- [ ] Kontakt in der App anlegen und löschen: beides kommt auf dem Server an.
+- [ ] Flugmodus an, Kontakt ändern, Flugmodus aus: Änderung wird nachgereicht.
+
+## Sichtbar und versteckt
+
+- [ ] Buch sichtbar schalten: Kontakte erscheinen in Google Kontakte unter dem Konto „Secret Contacts“ und in WhatsApp.
+- [ ] Buch wieder verstecken: Kontakte verschwinden dort.
+- [ ] Kontakte des versteckten Buchs tauchen in keiner anderen App auf.
+
+## Anrufe
+
+- [ ] Anruf von einer Nummer aus dem versteckten Buch: Fenster mit Namen erscheint beim Klingeln, auch bei gesperrtem Bildschirm.
+- [ ] Fenster verschwindet beim Annehmen und beim Auflegen.
+- [ ] Reiter „Anrufe“ zeigt den Verlauf mit Namen und der verwendeten SIM.
+- [ ] Anruf aus der App fragt bei zwei SIM-Karten nach der SIM oder nimmt die hinterlegte.
+- [ ] Langes Drücken auf eine Nummer im Kontakt öffnet die SIM-Auswahl.
+
+## Experiment
+
+- [ ] „Name direkt in der Telefon-App“ einschalten, Anruf von einer versteckten Nummer: Zeigt die Telefon-App den Namen? Braucht nach aktuellem Stand ein sichtbares Buch, damit das Konto der App existiert.
