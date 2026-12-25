@@ -93,6 +93,7 @@ import de.timompf.secretcontacts.core.model.ValueType
 import de.timompf.secretcontacts.core.model.Visibility
 import de.timompf.secretcontacts.core.phone.PhoneNumbers
 import de.timompf.secretcontacts.ui.common.Avatar
+import de.timompf.secretcontacts.ui.common.FixedSlotText
 import de.timompf.secretcontacts.ui.common.LineRow
 import de.timompf.secretcontacts.ui.common.VisibilityLabel
 import de.timompf.secretcontacts.ui.common.rememberCaller
@@ -374,7 +375,7 @@ private fun ActionTile(icon: ImageVector, label: String, main: Boolean, modifier
         Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
             Spacer(Modifier.height(6.dp))
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FixedSlotText { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -412,13 +413,15 @@ private fun VisibilityPanel(hidden: Boolean, selected: String?, onPick: (String?
                                 .heightIn(min = 48.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                stringResource(label),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (active) scheme.background else scheme.onBackground,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            FixedSlotText {
+                                Text(
+                                    stringResource(label),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (active) scheme.background else scheme.onBackground,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }

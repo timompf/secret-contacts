@@ -434,7 +434,7 @@ private fun ContactListItem(
                     if (start < row.displayName.length) addStyle(SpanStyle(fontWeight = FontWeight.Bold), start, row.displayName.length)
                 },
                 style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (row.organization.isNotBlank() && row.organization != row.displayName) {

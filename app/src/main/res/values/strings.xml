@@ -183,7 +183,7 @@
     <string name="tab_visible">%1$d, sichtbar</string>
     <string name="tab_hidden">%1$d, versteckt</string>
     <string name="edit_tab_current">Liegt hier</string>
-    <string name="edit_tab_move">Hierhin verschieben</string>
+    <string name="edit_tab_move">Verschieben</string>
     <string name="contact_new_in">Neu in %1$s</string>
     <string name="contact_differs">Dieser Kontakt weicht vom Buch ab</string>
     <string name="call_name">%1$s anrufen</string>

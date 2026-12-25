@@ -211,7 +211,7 @@ private fun CallRow(
                     parts.joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (missed) scheme.error else scheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

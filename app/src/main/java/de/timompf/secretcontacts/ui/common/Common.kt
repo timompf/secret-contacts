@@ -1,6 +1,9 @@
 package de.timompf.secretcontacts.ui.common
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,12 +36,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -47,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -168,6 +176,8 @@ fun FormField(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
     TextField(
         value = value,
         onValueChange = onChange,
@@ -183,7 +193,7 @@ fun FormField(
         colors = TextFieldDefaults.colors(
             focusedContainerColor = scheme.surface,
             unfocusedContainerColor = scheme.surface,
-            focusedIndicatorColor = scheme.primary,
+            focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
             focusedLabelColor = scheme.onSurfaceVariant,
             unfocusedLabelColor = scheme.onSurfaceVariant,
@@ -191,7 +201,19 @@ fun FormField(
             unfocusedPlaceholderColor = scheme.onSurfaceVariant,
             cursorColor = scheme.primary,
         ),
-        modifier = modifier,
+        interactionSource = interaction,
+        // The usual line at the bottom would stick out of the round corners.
+        modifier = modifier.border(2.dp, if (focused) scheme.primary else Color.Transparent, MaterialTheme.shapes.medium),
+    )
+}
+
+/** For short labels in slots of a fixed width: they grow with the system font size, but not beyond the slot. */
+@Composable
+fun FixedSlotText(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.2f)),
+        content = content,
     )
 }
 

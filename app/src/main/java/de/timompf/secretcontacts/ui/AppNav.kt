@@ -1,5 +1,6 @@
 package de.timompf.secretcontacts.ui
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ import androidx.navigation.navArgument
 import de.timompf.secretcontacts.App
 import de.timompf.secretcontacts.R
 import de.timompf.secretcontacts.ui.calls.CallLogScreen
+import de.timompf.secretcontacts.ui.common.FixedSlotText
 import de.timompf.secretcontacts.ui.contacts.ContactDetailScreen
 import de.timompf.secretcontacts.ui.contacts.ContactEditScreen
 import de.timompf.secretcontacts.ui.contacts.ContactListScreen
@@ -83,11 +85,12 @@ fun AppNav(app: App) {
                                     }
                                 },
                                 icon = { Icon(icon, contentDescription = null) },
-                                label = { Text(stringResource(label), fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium) },
+                                label = { FixedSlotText { Text(stringResource(label), fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1) } },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = scheme.onSecondaryContainer,
                                     selectedTextColor = scheme.onSurface,
-                                    indicatorColor = scheme.secondaryContainer,
+                                    // In the dark theme the bar is brighter than the page, only the page color stands out on it.
+                                    indicatorColor = if (isSystemInDarkTheme()) scheme.background else scheme.secondaryContainer,
                                     unselectedIconColor = scheme.onSurfaceVariant,
                                     unselectedTextColor = scheme.onSurfaceVariant,
                                 ),

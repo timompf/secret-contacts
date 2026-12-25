@@ -68,7 +68,7 @@ fun BookTabs(books: List<BookEntity>, selectedId: Long, subtitle: @Composable (B
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text(book.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(subtitle(book), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                FixedSlotText { Text(subtitle(book), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             }
                         }
                     }
