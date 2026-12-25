@@ -26,3 +26,5 @@ Im Repository unter **Settings → Secrets and variables → Actions → New rep
 | `KEY_PASSWORD` | Passwort des Schlüssels (bei `keytool` meist dasselbe) |
 
 Ab dem nächsten Lauf gibt es zusätzlich das Artefakt `secret-contacts-release`. Ein auf GitHub veröffentlichtes Release bekommt die signierte APK automatisch angehängt. Heißt sein Tag zum Beispiel `v1.2.3`, bestimmt er die Versionsnummer, sonst gilt die aus `app/build.gradle.kts`.
+
+**Neue Version veröffentlichen:** `versionName` in `app/build.gradle.kts` erhöhen und den Text dazu als `docs/releases/<Version>.md` anlegen. Liegt beides in `main`, legt der Bau das Release `v<Version>` mit der signierten APK selbst an.

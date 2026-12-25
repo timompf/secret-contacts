@@ -96,6 +96,26 @@ jobs:
             --title "Aktueller Stand ($(TZ=Europe/Berlin date '+%d.%m.%Y %H:%M'), Lauf $GITHUB_RUN_NUMBER)" \
             --notes "Automatisch gebaut aus dem aktuellen Stand von main (Commit ${GITHUB_SHA:0:7}). Ohne hinterlegten Signierschlüssel ist dies eine Debug-APK, siehe docs/signierschluessel.md."
 
+      # Eine neue Versionsnummer in app/build.gradle.kts wird veröffentlicht, sobald docs/releases/<Version>.md
+      # mit dem Text dazu in main liegt. Gibt es das Release schon, passiert nichts.
+      - name: Neue Version veröffentlichen
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.HAS_KEYSTORE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*versionName = .*"\([0-9][0-9.]*\)".*/\1/p' app/build.gradle.kts)
+          notes="docs/releases/$version.md"
+          if [ -z "$version" ]; then echo "::error::Keine Versionsnummer in app/build.gradle.kts gefunden"; exit 1; fi
+          if [ ! -f "$notes" ]; then echo "Kein Text für Version $version, nichts zu veröffentlichen."; exit 0; fi
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then echo "Version $version ist schon veröffentlicht."; exit 0; fi
+          cp app/build/outputs/apk/release/app-release.apk secret-contacts.apk
+          gh release create "v$version" secret-contacts.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --latest \
+            --title "Secret Contacts $version" \
+            --notes-file "$notes"
+
       - name: APK an das Release hängen
         if: env.HAS_KEYSTORE == 'true' && env.RELEASE_TAG != ''
         env:
