@@ -109,11 +109,17 @@ import java.util.Locale
  * books at once. [onWorldChange] tells the navigation bar which world is on screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
+/** [rows] and [bookList] come from outside, so that the list is complete at once when the user returns to it. */
 @Composable
-fun ContactListScreen(app: App, onOpen: (Long) -> Unit, onNew: (Long) -> Unit, onWorldChange: (Boolean) -> Unit) {
+fun ContactListScreen(
+    app: App,
+    rows: List<ContactRow>,
+    bookList: List<BookEntity>,
+    onOpen: (Long) -> Unit,
+    onNew: (Long) -> Unit,
+    onWorldChange: (Boolean) -> Unit,
+) {
     val scope = rememberCoroutineScope()
-    val rows by app.repository.rows.collectAsStateWithLifecycle(initialValue = emptyList())
-    val bookList by app.repository.books.collectAsStateWithLifecycle(initialValue = emptyList())
     val books = remember(bookList) { tabOrder(bookList) }
     val status by app.repository.status.collectAsStateWithLifecycle(initialValue = SyncStatus())
     var query by rememberSaveable { mutableStateOf("") }

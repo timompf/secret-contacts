@@ -1,8 +1,11 @@
 package de.timompf.secretcontacts.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Call
@@ -25,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -42,6 +46,7 @@ import de.timompf.secretcontacts.ui.settings.ImportScreen
 import de.timompf.secretcontacts.ui.settings.SettingsScreen
 import de.timompf.secretcontacts.ui.setup.SetupScreen
 import de.timompf.secretcontacts.ui.theme.World
+import de.timompf.secretcontacts.ui.theme.frameColor
 
 private val mainRoutes = listOf("contacts", "calls", "settings")
 
@@ -51,6 +56,10 @@ fun AppNav(app: App) {
     val start = remember { if (app.repository.hasSetup) "contacts" else "setup" }
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
+
+    // Null until the first load, so that no empty list flashes up.
+    val rows by app.repository.rows.collectAsStateWithLifecycle(initialValue = null)
+    val books by app.repository.books.collectAsStateWithLifecycle(initialValue = null)
 
     // The contact list shows light or dark books, the bar below it follows.
     var listHidden by rememberSaveable { mutableStateOf(false) }
@@ -115,8 +124,16 @@ fun AppNav(app: App) {
                 SetupScreen(app, reselect = false, allowLocal = false, onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() })
             }
             composable("contacts") {
+                val loadedRows = rows
+                val loadedBooks = books
+                if (loadedRows == null || loadedBooks == null) {
+                    Box(Modifier.fillMaxSize().background(frameColor()))
+                    return@composable
+                }
                 ContactListScreen(
                     app,
+                    rows = loadedRows,
+                    bookList = loadedBooks,
                     onOpen = { nav.navigate("contact/$it") },
                     onNew = { bookId -> openEdit(book = bookId) },
                     onWorldChange = { listHidden = it },
