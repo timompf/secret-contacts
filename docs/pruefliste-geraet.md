@@ -27,6 +27,7 @@ Diese Punkte lassen sich nur auf dem Handy prüfen. Bitte einmal durchgehen und 
 ## Neues Design
 
 - [ ] Reiter wechseln: Liste, Leiste unten und Symbole der Statusleiste passen zur hellen oder dunklen Seite.
+- [ ] In der Kontaktliste seitlich wischen: Das Nachbarbuch erscheint, der Reiter wechselt mit. Beim Auswählen mehrerer Kontakte ist das Wischen aus.
 - [ ] Im Kontakt unten von „Versteckt“ auf „Sichtbar“ wechseln: Die App fragt nach, danach wird die Ansicht hell.
 - [ ] Beim Bearbeiten den anderen Reiter antippen und speichern: Der Kontakt liegt danach im anderen Buch.
 - [ ] Suche findet Kontakte aus beiden Büchern.

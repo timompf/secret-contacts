@@ -20,9 +20,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,8 +48,15 @@ fun BookTabs(books: List<BookEntity>, selectedId: Long, subtitle: @Composable (B
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val inner = maxWidth - 16.dp
         val width = maxOf((inner - Gap * (books.size - 1)) / books.size, MinTabWidth)
+        val scroll = rememberScrollState()
+        val index = books.indexOfFirst { it.id == selectedId }
+        val density = LocalDensity.current
+        // Paging through the books can select a tab that is off screen.
+        LaunchedEffect(index, width) {
+            if (index >= 0) scroll.animateScrollTo(with(density) { ((width + Gap) * index - (inner - width) / 2).roundToPx() }.coerceAtLeast(0))
+        }
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal = 8.dp),
+            Modifier.horizontalScroll(scroll).selectableGroup().padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(Gap),
             verticalAlignment = Alignment.Bottom,
         ) {

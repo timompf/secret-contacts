@@ -2,9 +2,11 @@ package de.timompf.secretcontacts.ui.contacts
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -41,7 +44,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
@@ -57,12 +59,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,11 +107,11 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * The books are tabs: light for books other apps can see, dark for hidden ones. The search goes through all
- * books at once. [onWorldChange] tells the navigation bar which world is on screen.
+ * The books are tabs: light for books other apps can see, dark for hidden ones. A tap on a tab or a swipe
+ * sideways changes the book. The search goes through all books at once. [onWorldChange] tells the navigation
+ * bar which world is on screen. [rows] and [bookList] come from outside, so that the list is complete at once
+ * when the user returns to it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
-/** [rows] and [bookList] come from outside, so that the list is complete at once when the user returns to it. */
 @Composable
 fun ContactListScreen(
     app: App,
@@ -142,21 +144,18 @@ fun ContactListScreen(
     val hidden = !searching && book != null && !book.visibleToOtherApps
     LaunchedEffect(hidden) { onWorldChange(hidden) }
 
-    val shown = remember(rows, book?.id, needle, sortMode) {
-        val filtered = rows.filter { row ->
-            if (searching) row.searchText.contains(needle) || (digits.length >= 3 && row.searchText.contains(digits))
-            else row.bookId == book?.id
-        }
-        val sorted = when (sortMode) {
-            "FIRST" -> filtered.sortedBy { it.sortKeyGiven }
-            "ORG" -> filtered.sortedWith(compareBy({ it.organization.isBlank() }, { it.organization.lowercase(Locale.ROOT) }, { it.sortKey }))
-            "RECENT" -> filtered.sortedByDescending { it.id }
-            else -> filtered
-        }
-        var last = ""
-        sorted.map { row ->
-            val letter = letterOf(row, sortMode)
-            ListEntry(row, letter.takeIf { it != last }.orEmpty()).also { last = letter }
+    val pager = rememberPagerState(initialPage = books.indexOfFirst { it.id == tab }.coerceAtLeast(0)) { books.size }
+    LaunchedEffect(books) {
+        // The order changes when a book is shown or hidden. The open book stays open.
+        val open = books.indexOfFirst { it.id == tab }
+        if (open >= 0 && open != pager.currentPage) pager.scrollToPage(open)
+        snapshotFlow { pager.targetPage }.collect { page ->
+            val id = books.getOrNull(page)?.id ?: return@collect
+            if (id != tab) {
+                tab = id
+                // A selection never spans books that are not on screen.
+                selection = emptySet()
+            }
         }
     }
 
@@ -240,25 +239,28 @@ fun ContactListScreen(
                 books,
                 selectedId = book?.id ?: 0L,
                 subtitle = { stringResource(if (it.visibleToOtherApps) R.string.tab_visible else R.string.tab_hidden, counts[it.id] ?: 0) },
-                // A selection never spans books that are not on screen.
-                onSelect = { tab = it.id; selection = emptySet() },
+                onSelect = {
+                    scope.launch {
+                        // A swipe that is still running out would swallow the tap.
+                        pager.stopScroll(MutatePriority.UserInput)
+                        pager.animateScrollToPage(books.indexOf(it))
+                    }
+                },
             )
         }
 
-        TabPage(
-            hidden = hidden,
-            first = !searching && book != null && book.id == books.first().id,
-            last = !searching && book != null && book.id == books.last().id,
-            modifier = Modifier.weight(1f),
-        ) {
-            SystemBarIcons(top = frame, bottom = MaterialTheme.colorScheme.surface)
+        World(hidden) { SystemBarIcons(top = frame, bottom = MaterialTheme.colorScheme.surface) }
+
+        /** Contacts of one book, or the results of the search when [pageBook] is null. */
+        val list: @Composable (List<ListEntry>, BookEntity?) -> Unit = { entries, pageBook ->
+            val pageHidden = pageBook != null && !pageBook.visibleToOtherApps
             Box(Modifier.fillMaxSize()) {
-                if (shown.isEmpty()) {
+                if (entries.isEmpty()) {
                     EmptyState(
-                        icon = if (searching) Icons.Outlined.Search else Icons.Outlined.People,
+                        icon = if (pageBook == null) Icons.Outlined.Search else Icons.Outlined.People,
                         text = stringResource(
                             when {
-                                searching -> R.string.empty_search
+                                pageBook == null -> R.string.empty_search
                                 status.running -> R.string.empty_syncing
                                 else -> R.string.empty_contacts
                             },
@@ -266,24 +268,22 @@ fun ContactListScreen(
                         modifier = Modifier.padding(top = 48.dp),
                     )
                 } else {
-                    val state = key(book?.id, searching) { rememberLazyListState() }
                     LazyColumn(
                         Modifier.fillMaxSize(),
-                        state = state,
                         contentPadding = PaddingValues(top = 12.dp, bottom = 96.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (searching) 4.dp else 0.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (pageBook == null) 4.dp else 0.dp),
                     ) {
-                        items(shown, key = { it.row.id }) { (row, letter) ->
+                        items(entries, key = { it.row.id }) { (row, letter) ->
                             val rowBook = bookById[row.bookId]
                             val rowHidden = rowBook != null && !Visibility.effective(row.visibility, rowBook.visibleToOtherApps)
                             val item: @Composable () -> Unit = {
                                 ContactListItem(
                                     row = row,
-                                    letter = if (searching) null else letter,
+                                    letter = if (pageBook == null) null else letter,
                                     // Inside a tab only the exceptions need a label, search results always name their book.
                                     label = when {
-                                        searching -> rowBook?.name
-                                        rowHidden != hidden -> ""
+                                        pageBook == null -> rowBook?.name
+                                        rowHidden != pageHidden -> ""
                                         else -> null
                                     },
                                     hidden = rowHidden,
@@ -293,13 +293,13 @@ fun ContactListScreen(
                                     onCall = { call(row) },
                                 )
                             }
-                            if (searching) WorldCard(rowHidden, Modifier.padding(horizontal = 8.dp), content = item) else item()
+                            if (pageBook == null) WorldCard(rowHidden, Modifier.padding(horizontal = 8.dp), content = item) else item()
                         }
                     }
                 }
-                if (selection.isEmpty() && !searching && book != null) {
+                if (selection.isEmpty() && pageBook != null) {
                     ExtendedFloatingActionButton(
-                        onClick = { onNew(book.id) },
+                        onClick = { onNew(pageBook.id) },
                         shape = CircleShape,
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -308,9 +308,31 @@ fun ContactListScreen(
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.contact_new_in, book.name), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.contact_new_in, pageBook.name), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+            }
+        }
+
+        if (searching || books.isEmpty()) {
+            val results = remember(rows, needle, sortMode) {
+                listEntries(
+                    rows.filter { searching && (it.searchText.contains(needle) || (digits.length >= 3 && it.searchText.contains(digits))) },
+                    sortMode,
+                )
+            }
+            TabPage(hidden = false, first = false, last = false, modifier = Modifier.weight(1f)) { list(results, null) }
+        } else {
+            HorizontalPager(
+                state = pager,
+                key = { books[it].id },
+                // Paging would drop the selection.
+                userScrollEnabled = selection.isEmpty(),
+                modifier = Modifier.weight(1f),
+            ) { page ->
+                val pageBook = books[page]
+                val entries = remember(rows, pageBook.id, sortMode) { listEntries(rows.filter { it.bookId == pageBook.id }, sortMode) }
+                TabPage(hidden = !pageBook.visibleToOtherApps, first = page == 0, last = page == books.lastIndex) { list(entries, pageBook) }
             }
         }
     }
@@ -348,6 +370,21 @@ fun ContactListScreen(
 
 /** A row together with the letter beside it, empty when the row before has the same one. */
 private data class ListEntry(val row: ContactRow, val letter: String)
+
+/** Sorts [rows] and puts the letter beside the first row of each group. */
+private fun listEntries(rows: List<ContactRow>, sortMode: String): List<ListEntry> {
+    val sorted = when (sortMode) {
+        "FIRST" -> rows.sortedBy { it.sortKeyGiven }
+        "ORG" -> rows.sortedWith(compareBy({ it.organization.isBlank() }, { it.organization.lowercase(Locale.ROOT) }, { it.sortKey }))
+        "RECENT" -> rows.sortedByDescending { it.id }
+        else -> rows
+    }
+    var last = ""
+    return sorted.map { row ->
+        val letter = letterOf(row, sortMode)
+        ListEntry(row, letter.takeIf { it != last }.orEmpty()).also { last = letter }
+    }
+}
 
 /** Letter beside the first row for the chosen order; empty when the order has no letters. */
 private fun letterOf(row: ContactRow, sortMode: String): String {
