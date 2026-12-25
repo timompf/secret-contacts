@@ -21,7 +21,7 @@ Maßgeblich ist die **wirksame** Sichtbarkeit (`Visibility.effective`). Weicht e
 ## Aufbau
 
 - **Untere Leiste:** Kontakte, Anrufe, Einstellungen. Folgt in der Kontaktliste der Welt des Buchs.
-- **Kontakte:** Suche oben, darunter die Bücher als Karteireiter, sichtbare zuerst. Zwei Bücher teilen sich die Breite, ab drei lassen sich die Reiter schieben. Seitliches Wischen über die Liste blättert zum Nachbarbuch, außer während einer Auswahl. Die Suche geht über alle Bücher, Treffer liegen als Zeilen in ihrer Welt auf neutralem Grund. Schwebender Knopf „Neu in …“ nennt das Buch.
+- **Kontakte:** Suche oben, darunter die Bücher als Karteireiter, sichtbare zuerst. Zwei Bücher teilen sich die Breite, ab drei lassen sich die Reiter schieben. Seitliches Wischen über die Liste blättert zum Nachbarbuch, außer während einer Auswahl. Dabei hängt alles am Finger: Die Reiter heben, senken und schieben sich mit, Suchfeld und untere Leiste sind an der Kante der Seite in hell und dunkel geteilt. Nichts springt um. Die Suche geht über alle Bücher, Treffer liegen als Zeilen in ihrer Welt auf neutralem Grund. Schwebender Knopf „Neu in …“ nennt das Buch.
 - **Kontakt:** Avatar, Name und Buch oben, drei große Aktionen, dann Zeilen mit Haarlinien. Unten eine Fläche in der Gegenwelt: „Wer sieht diesen Kontakt?“ mit drei Möglichkeiten. Sichtbar machen wird immer bestätigt.
 - **Bearbeiten:** Reiter wie in der Liste. Ein anderer Reiter verschiebt den Kontakt beim Speichern.
 - **Anrufe:** Nach Tagen gruppiert, jede Zeile in der Welt des Kontakts. Unbekannte Nummern haben einen Knopf zum Anlegen.

@@ -229,7 +229,7 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
         }
         BookTabs(
             books,
-            selectedId = bookId,
+            selectedId = { bookId },
             subtitle = {
                 stringResource(
                     when {
