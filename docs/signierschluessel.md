@@ -25,4 +25,4 @@ Im Repository unter **Settings → Secrets and variables → Actions → New rep
 | `KEY_ALIAS` | `secretcontacts` |
 | `KEY_PASSWORD` | Passwort des Schlüssels (bei `keytool` meist dasselbe) |
 
-Ab dem nächsten Lauf gibt es zusätzlich das Artefakt `secret-contacts-release`. Ein Tag wie `v1.0.0` veröffentlicht die signierte APK als Release.
+Ab dem nächsten Lauf gibt es zusätzlich das Artefakt `secret-contacts-release`. Ein auf GitHub veröffentlichtes Release bekommt die signierte APK automatisch angehängt. Heißt sein Tag zum Beispiel `v1.2.3`, bestimmt er die Versionsnummer, sonst gilt die aus `app/build.gradle.kts`.
