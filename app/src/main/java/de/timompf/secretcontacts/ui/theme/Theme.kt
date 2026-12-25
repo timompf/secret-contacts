@@ -36,18 +36,18 @@ private fun lightWorld() = lightColorScheme(
     onPrimary = Color(0xFFEAF3F0),
     primaryContainer = Coral,
     onPrimaryContainer = OnCoral,
-    secondary = Color(0xFF46605D),
+    secondary = Color(0xFF445E5B),
     onSecondary = Color(0xFFFFFFFF),
     secondaryContainer = Color(0xFFC3D6D1),
     onSecondaryContainer = Color(0xFF0E2B2A),
-    tertiary = Color(0xFF46605D),
+    tertiary = Color(0xFF445E5B),
     onTertiary = Color(0xFFFFFFFF),
     background = Color(0xFFEAF3F0),
     onBackground = Color(0xFF0E2B2A),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF0E2B2A),
     surfaceVariant = Color(0xFFC3D6D1),
-    onSurfaceVariant = Color(0xFF46605D),
+    onSurfaceVariant = Color(0xFF445E5B),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFFFFFF),
     surfaceContainer = Color(0xFFFFFFFF),
@@ -85,7 +85,7 @@ private fun darkWorld(background: Color, surface: Color, line: Color, text: Colo
     surfaceContainerHighest = line,
     outline = muted,
     outlineVariant = line,
-    error = Color(0xFFFFC2B3),
+    error = Color(0xFFFFD0C4),
     onError = Color(0xFF601410),
     errorContainer = Color(0xFF8C1D18),
     onErrorContainer = Color(0xFFF9DEDC),
@@ -94,7 +94,7 @@ private fun darkWorld(background: Color, surface: Color, line: Color, text: Colo
 // The visible world of the dark theme is too bright for coral text, so its primary color is the text color.
 private val VisibleLight = lightWorld()
 private val HiddenLight = darkWorld(Color(0xFF0E2B2A), Color(0xFF1A3B39), Color(0xFF2B4B49), Color(0xFFEAF3F0), Color(0xFFA6C2BD))
-private val VisibleDark = darkWorld(Color(0xFF28514D), Color(0xFF386560), Color(0xFF456C68), Color(0xFFF0F7F5), Color(0xFFD3E4E0), primary = Color(0xFFF0F7F5))
+private val VisibleDark = darkWorld(Color(0xFF28514D), Color(0xFF386560), Color(0xFF426864), Color(0xFFF0F7F5), Color(0xFFD3E4E0), primary = Color(0xFFF0F7F5))
 private val HiddenDark = darkWorld(Color(0xFF0B1A19), Color(0xFF172B29), Color(0xFF263B39), Color(0xFFE3EDEA), Color(0xFF9DB5B0))
 
 /** Area behind the tabs of the contact list, belongs to neither world. */

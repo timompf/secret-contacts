@@ -37,11 +37,11 @@ Feste Palette, hell und dunkel folgen dem System. Auch im dunklen Systemdesign i
 |---|---|---|---|---|
 | background | `#EAF3F0` | `#0E2B2A` | `#28514D` | `#0B1A19` |
 | surface (Karten, Felder, Leiste) | `#FFFFFF` | `#1A3B39` | `#386560` | `#172B29` |
-| outlineVariant (Linien) | `#C3D6D1` | `#2B4B49` | `#456C68` | `#263B39` |
+| outlineVariant (Linien) | `#C3D6D1` | `#2B4B49` | `#426864` | `#263B39` |
 | onSurface (Text) | `#0E2B2A` | `#EAF3F0` | `#F0F7F5` | `#E3EDEA` |
-| onSurfaceVariant (Nebentext) | `#46605D` | `#A6C2BD` | `#D3E4E0` | `#9DB5B0` |
+| onSurfaceVariant (Nebentext) | `#445E5B` | `#A6C2BD` | `#D3E4E0` | `#9DB5B0` |
 | primary (Text-Knöpfe) | `#0E2B2A` | `#FF8A66` | `#F0F7F5` | `#FF8A66` |
-| error | `#A3261C` | `#FFC2B3` | `#FFC2B3` | `#FFC2B3` |
+| error | `#A3261C` | `#FFD0C4` | `#FFD0C4` | `#FFD0C4` |
 
 - **Rahmen** hinter den Reitern: `#BFD6CF`, im dunklen System `#050D0C`.
 - **Koralle** `#FF8A66` mit Text `#2B0F06` (`primaryContainer`) ist die Fläche der Hauptaktion und des eingeschalteten Schalters. Als Textfarbe nur auf den beiden dunklen Gründen, sonst reicht der Kontrast nicht.
