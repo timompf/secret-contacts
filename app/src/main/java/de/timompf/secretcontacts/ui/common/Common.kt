@@ -65,8 +65,7 @@ fun Avatar(name: String, size: Dp = 40.dp, modifier: Modifier = Modifier) {
 
 /** Marks which book a contact belongs to. Hidden books get a lock and their own color, never color alone. */
 @Composable
-fun BookBadge(book: BookEntity, modifier: Modifier = Modifier) {
-    val hidden = !book.visibleToOtherApps
+fun BookBadge(book: BookEntity, modifier: Modifier = Modifier, hidden: Boolean = !book.visibleToOtherApps) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(8.dp),

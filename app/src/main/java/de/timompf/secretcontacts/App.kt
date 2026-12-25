@@ -19,6 +19,7 @@ import de.timompf.secretcontacts.sync.SyncScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class App : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -41,6 +42,12 @@ class App : Application() {
             NotificationChannel(CHANNEL, getString(R.string.channel_sync), NotificationManager.IMPORTANCE_DEFAULT),
         )
         SyncScheduler.schedulePeriodic(this)
+        // Columns added by an update are filled once for the contacts that are already there.
+        if (prefs.indexVersion < INDEX_VERSION) {
+            scope.launch(Dispatchers.IO) {
+                runCatching { repository.reindexAll() }.onSuccess { prefs.indexVersion = INDEX_VERSION }
+            }
+        }
     }
 
     /** Tells the user which local changes lost against the server. */
@@ -64,5 +71,6 @@ class App : Application() {
 
     companion object {
         const val CHANNEL = "sync"
+        private const val INDEX_VERSION = 2
     }
 }

@@ -228,3 +228,12 @@ Jede Stufe endet mit einer installierbaren APK.
 - Genaues Abgleich-Intervall und Wiederholungsregeln.
 - Aussehen und Position des Overlay-Fensters.
 - Umgang mit seltenen vCard-Eigenheiten, solange unbekannte Felder erhalten bleiben.
+
+## Nachtrag 2026-12-25: Sichtbarkeit pro Kontakt, Betrieb ohne Server, Sortierung
+
+Wunsch von Timon nach dem ersten Gerätetest.
+
+- **Sichtbarkeit pro Kontakt** [T]: Jeder Kontakt kann die Einstellung seines Buchs überschreiben. Drei Stufen [V]: „Wie das Buch“, „Immer sichtbar“, „Immer versteckt“. Gespeichert im vCard-Feld `X-SECRETCONTACTS-VISIBILITY` (`VISIBLE`/`HIDDEN`, fehlt = wie das Buch), geht also mit zum Server und übersteht eine Neuinstallation. Anruferkennung, Schloss-Symbol und Kopie in den Android-Kontaktspeicher richten sich nach der wirksamen Sichtbarkeit.
+- **Betrieb ohne Server** [T]: Einrichtung bietet „Ohne Server nutzen“. Lokale Bücher (Adresse `local:…`) liegen nur auf dem Gerät, werden nie abgeglichen und lassen sich anlegen, umbenennen und löschen, auch neben Server-Büchern [V]. Jedes Buch lässt sich als `.vcf` sichern [V]. Ein Server kann später verbunden werden; Abmelden entfernt nur die Server-Bücher.
+- **Sortierung** [T]: Nachname (Standard), Vorname, Firma, zuletzt hinzugefügt [V]. Die Wahl bleibt gespeichert.
+- Datenbank Version 2 mit Migration; bestehende Kontakte werden beim ersten Start einmal neu indiziert.

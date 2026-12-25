@@ -59,6 +59,7 @@ import de.timompf.secretcontacts.calls.CallDirection
 import de.timompf.secretcontacts.calls.CallEntry
 import de.timompf.secretcontacts.calls.CallLogRepository
 import de.timompf.secretcontacts.calls.Sims
+import de.timompf.secretcontacts.core.model.Visibility
 import de.timompf.secretcontacts.core.phone.PhoneNumbers
 import de.timompf.secretcontacts.data.db.NumberOwner
 import de.timompf.secretcontacts.ui.common.Avatar
@@ -138,7 +139,7 @@ fun CallLogScreen(app: App, onOpenContact: (Long) -> Unit, onCreateContact: (Str
                             CallRow(
                                 entry = entry,
                                 owner = owner,
-                                hidden = book != null && !book.visibleToOtherApps,
+                                hidden = book != null && owner != null && !Visibility.effective(owner.visibility, book.visibleToOtherApps),
                                 prettyNumber = PhoneNumbers.pretty(entry.number, region),
                                 simLabel = if (sims.size > 1) sims.firstOrNull { it.id == entry.simId }?.label else null,
                                 onCall = { force -> caller.call(entry.number, owner?.sim, book?.defaultSim, forcePicker = force) },

@@ -11,6 +11,19 @@ object ValueType {
     const val OTHER = "OTHER"
 }
 
+/** Per-contact override of „visible to other apps“. */
+object Visibility {
+    const val VISIBLE = "VISIBLE"
+    const val HIDDEN = "HIDDEN"
+
+    /** Whether a contact may be copied into the Android contact store. */
+    fun effective(contactVisibility: String?, bookVisible: Boolean): Boolean = when (contactVisibility) {
+        VISIBLE -> true
+        HIDDEN -> false
+        else -> bookVisible
+    }
+}
+
 data class LabeledValue(val value: String, val type: String = ValueType.OTHER)
 
 data class PostalAddress(
@@ -42,6 +55,8 @@ data class ContactData(
     val birthday: String? = null,
     val note: String = "",
     val photo: ByteArray? = null,
+    /** Override of the book's visibility for other apps: [Visibility.VISIBLE], [Visibility.HIDDEN] or null (like the book). */
+    val visibility: String? = null,
 ) {
     val displayName: String
         get() {
@@ -65,12 +80,23 @@ data class ContactData(
                 .lowercase(Locale.ROOT)
         }
 
+    /** Like [sortKey], but first name first. */
+    val sortKeyGiven: String
+        get() {
+            val base = listOf(givenName.trim(), familyName.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+                .ifEmpty { displayName }
+            return Normalizer.normalize(base, Normalizer.Form.NFD)
+                .replace(Regex("\\p{M}+"), "")
+                .lowercase(Locale.ROOT)
+        }
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is ContactData) return false
         return uid == other.uid && givenName == other.givenName && familyName == other.familyName &&
             organization == other.organization && phones == other.phones && emails == other.emails &&
             addresses == other.addresses && birthday == other.birthday && note == other.note &&
+            visibility == other.visibility &&
             (photo?.contentEquals(other.photo) ?: (other.photo == null))
     }
 
@@ -84,6 +110,7 @@ data class ContactData(
         result = 31 * result + addresses.hashCode()
         result = 31 * result + (birthday?.hashCode() ?: 0)
         result = 31 * result + note.hashCode()
+        result = 31 * result + (visibility?.hashCode() ?: 0)
         result = 31 * result + (photo?.contentHashCode() ?: 0)
         return result
     }

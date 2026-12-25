@@ -37,7 +37,7 @@ private val mainRoutes = listOf("contacts", "calls", "settings")
 @Composable
 fun AppNav(app: App) {
     val nav = rememberNavController()
-    val start = remember { if (app.repository.account() == null) "setup" else "contacts" }
+    val start = remember { if (app.repository.hasSetup) "contacts" else "setup" }
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
 
@@ -75,12 +75,16 @@ fun AppNav(app: App) {
     ) { padding ->
         NavHost(nav, startDestination = start, modifier = Modifier.padding(bottom = padding.calculateBottomPadding())) {
             composable("setup") {
-                SetupScreen(app, reselect = false, onBack = null, onDone = {
+                SetupScreen(app, reselect = false, allowLocal = true, onBack = null, onDone = {
                     nav.navigate("contacts") { popUpTo("setup") { inclusive = true } }
                 })
             }
             composable("books") {
-                SetupScreen(app, reselect = true, onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() })
+                SetupScreen(app, reselect = true, allowLocal = false, onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() })
+            }
+            // Connecting a server later, when the app was started without one.
+            composable("connect") {
+                SetupScreen(app, reselect = false, allowLocal = false, onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() })
             }
             composable("contacts") {
                 ContactListScreen(
@@ -101,6 +105,7 @@ fun AppNav(app: App) {
                     app,
                     onImport = { nav.navigate("import") },
                     onChangeBooks = { nav.navigate("books") },
+                    onConnect = { nav.navigate("connect") },
                     onLoggedOut = { nav.navigate("setup") { popUpTo(nav.graph.id) { inclusive = true } } },
                 )
             }

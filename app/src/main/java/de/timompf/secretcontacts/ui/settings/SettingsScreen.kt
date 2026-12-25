@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.PowerManager
 import android.provider.ContactsContract
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -37,6 +38,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -71,25 +74,46 @@ import de.timompf.secretcontacts.ui.contacts.SimChoiceDialog
 import de.timompf.secretcontacts.ui.theme.BookColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, onLoggedOut: () -> Unit) {
+fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, onConnect: () -> Unit, onLoggedOut: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val books by app.repository.books.collectAsStateWithLifecycle(initialValue = emptyList())
     val rows by app.repository.rows.collectAsStateWithLifecycle(initialValue = emptyList())
     val status by app.repository.status.collectAsStateWithLifecycle(initialValue = SyncStatus())
     val pending by app.repository.pendingCount.collectAsStateWithLifecycle(initialValue = 0)
-    val account = remember { app.repository.account() }
     var tick by remember { mutableIntStateOf(0) }
+    val account = remember(tick) { app.repository.account() }
     var confirmVisible by remember { mutableStateOf<BookEntity?>(null) }
     var simFor by remember { mutableStateOf<BookEntity?>(null) }
     var confirmLogout by remember { mutableStateOf(false) }
     var confirmDirectory by remember { mutableStateOf(false) }
     var directory by remember { mutableStateOf(app.prefs.directoryEnabled) }
+    var newBook by remember { mutableStateOf(false) }
+    var renameBook by remember { mutableStateOf<BookEntity?>(null) }
+    var deleteBook by remember { mutableStateOf<BookEntity?>(null) }
+    var exportBook by remember { mutableStateOf<BookEntity?>(null) }
+    val exportTarget = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/x-vcard")) { uri ->
+        val book = exportBook
+        exportBook = null
+        if (uri != null && book != null) {
+            scope.launch {
+                val ok = runCatching {
+                    val text = app.repository.exportBook(book.id)
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                            ?: error("no stream")
+                    }
+                }.isSuccess
+                Toast.makeText(context, if (ok) R.string.export_done else R.string.export_failed, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     // Permission states can change while the user is in the system settings.
     LifecycleResumeEffect(Unit) {
@@ -128,8 +152,13 @@ fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, on
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // --- Account ---------------------------------------------------------------------
-            SectionCard(stringResource(R.string.settings_account)) {
-                Row2(account?.username.orEmpty(), account?.url.orEmpty())
+            if (account == null) {
+                SectionCard(stringResource(R.string.settings_account)) {
+                    Row2(stringResource(R.string.no_server_title), stringResource(R.string.no_server_sub))
+                    Row2(stringResource(R.string.connect_title), stringResource(R.string.connect_sub), onClick = onConnect)
+                }
+            } else SectionCard(stringResource(R.string.settings_account)) {
+                Row2(account.username, account.url)
                 val last = books.maxOfOrNull { it.lastSync } ?: 0L
                 val syncText = when {
                     status.running -> stringResource(R.string.sync_running)
@@ -169,7 +198,8 @@ fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, on
                         Column(Modifier.weight(1f)) {
                             Text(book.name, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                stringResource(R.string.book_count, counts[book.id] ?: 0),
+                                stringResource(R.string.book_count, counts[book.id] ?: 0) +
+                                    if (book.isLocal) " · " + stringResource(R.string.book_local) else "",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -198,10 +228,24 @@ fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, on
                             onClick = { simFor = book },
                         )
                     }
+                    Row2(stringResource(R.string.export_title), stringResource(R.string.export_sub), onClick = {
+                        exportBook = book
+                        exportTarget.launch(book.name.replace(Regex("[^\\p{L}\\p{N} _-]"), "").ifBlank { "kontakte" } + ".vcf")
+                    })
+                    if (book.isLocal) {
+                        Row {
+                            TextButton(onClick = { renameBook = book }, modifier = Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.book_rename)) }
+                            TextButton(onClick = { deleteBook = book }) { Text(stringResource(R.string.book_delete), color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
                     book.lastError?.let {
                         Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                     }
                 }
+            }
+
+            OutlinedButton(onClick = { newBook = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.book_new))
             }
 
             // --- Calls -----------------------------------------------------------------------
@@ -308,12 +352,37 @@ fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, on
                 TextButton(onClick = {
                     confirmLogout = false
                     scope.launch {
-                        app.repository.logout()
-                        onLoggedOut()
+                        if (!app.repository.logout()) onLoggedOut() else tick++
                     }
                 }) { Text(stringResource(R.string.logout), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+    if (newBook) {
+        NameDialog(stringResource(R.string.book_new), "", onDismiss = { newBook = false }) { name ->
+            newBook = false
+            scope.launch { app.repository.createLocalBook(name) }
+        }
+    }
+    renameBook?.let { book ->
+        NameDialog(stringResource(R.string.book_rename), book.name, onDismiss = { renameBook = null }) { name ->
+            renameBook = null
+            scope.launch { app.repository.renameBook(book.id, name) }
+        }
+    }
+    deleteBook?.let { book ->
+        AlertDialog(
+            onDismissRequest = { deleteBook = null },
+            title = { Text(stringResource(R.string.book_delete_title, book.name)) },
+            text = { Text(stringResource(R.string.book_delete_text, counts[book.id] ?: 0)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteBook = null
+                    scope.launch { app.repository.deleteLocalBook(book.id) }
+                }) { Text(stringResource(R.string.book_delete), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { deleteBook = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
     if (confirmDirectory) {
@@ -343,6 +412,20 @@ private fun notifyDirectoryChange(context: Context) {
     app.scope.launch(Dispatchers.IO) {
         runCatching { ContactsContract.Directory.notifyDirectoryChange(context.contentResolver) }
     }
+}
+
+@Composable
+private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var name by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text(stringResource(R.string.book_name)) })
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable

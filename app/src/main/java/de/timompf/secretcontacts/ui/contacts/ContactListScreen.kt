@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
@@ -35,6 +36,9 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -66,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.timompf.secretcontacts.App
 import de.timompf.secretcontacts.R
+import de.timompf.secretcontacts.core.model.Visibility
 import de.timompf.secretcontacts.data.SyncStatus
 import de.timompf.secretcontacts.data.db.BookEntity
 import de.timompf.secretcontacts.data.db.ContactRow
@@ -87,16 +92,25 @@ fun ContactListScreen(app: App, onOpen: (Long) -> Unit, onNew: (Long) -> Unit) {
     var selection by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDelete by remember { mutableStateOf(false) }
     var chooseTarget by remember { mutableStateOf(false) }
+    var sortMode by remember { mutableStateOf(app.prefs.sortMode) }
+    var sortMenu by remember { mutableStateOf(false) }
+    val hasServer = remember { app.repository.account() != null }
     val caller = rememberCaller()
 
     val bookById = remember(books) { books.associateBy { it.id } }
     val activeFilter = filter.takeIf { it in bookById }
     val needle = query.trim().lowercase(Locale.ROOT)
     val digits = needle.filter(Char::isDigit)
-    val visible = remember(rows, activeFilter, needle) {
-        rows.filter { row ->
+    val visible = remember(rows, activeFilter, needle, sortMode) {
+        val filtered = rows.filter { row ->
             (activeFilter == null || row.bookId == activeFilter) &&
                 (needle.isEmpty() || row.searchText.contains(needle) || (digits.length >= 3 && row.searchText.contains(digits)))
+        }
+        when (sortMode) {
+            "FIRST" -> filtered.sortedBy { it.sortKeyGiven }
+            "ORG" -> filtered.sortedWith(compareBy({ it.organization.isBlank() }, { it.organization.lowercase(Locale.ROOT) }, { it.sortKey }))
+            "RECENT" -> filtered.sortedByDescending { it.id }
+            else -> filtered
         }
     }
 
@@ -125,7 +139,26 @@ fun ContactListScreen(app: App, onOpen: (Long) -> Unit, onNew: (Long) -> Unit) {
                 TopAppBar(
                     title = { Text(stringResource(R.string.nav_contacts)) },
                     actions = {
-                        if (status.running) {
+                        IconButton(onClick = { sortMenu = true }) {
+                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                            val modes = listOf("LAST" to R.string.sort_last, "FIRST" to R.string.sort_first, "ORG" to R.string.sort_org, "RECENT" to R.string.sort_recent)
+                            for ((mode, label) in modes) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(label)) },
+                                    leadingIcon = { RadioButton(selected = sortMode == mode, onClick = null) },
+                                    onClick = {
+                                        sortMode = mode
+                                        app.prefs.sortMode = mode
+                                        sortMenu = false
+                                    },
+                                )
+                            }
+                        }
+                        if (!hasServer) {
+                            // Nothing to sync without a server.
+                        } else if (status.running) {
                             CircularProgressIndicator(Modifier.padding(end = 14.dp).size(20.dp), strokeWidth = 2.dp)
                         } else {
                             IconButton(onClick = { scope.launch { app.repository.syncAll() } }) {
@@ -199,8 +232,8 @@ fun ContactListScreen(app: App, onOpen: (Long) -> Unit, onNew: (Long) -> Unit) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp)) {
                     var lastLetter = ""
                     for (row in visible) {
-                        val letter = letterOf(row)
-                        if (letter != lastLetter) {
+                        val letter = letterOf(row, sortMode)
+                        if (letter.isNotEmpty() && letter != lastLetter) {
                             lastLetter = letter
                             item(key = "h-$letter-${row.id}") { LetterHeader(letter) }
                         }
@@ -262,8 +295,15 @@ fun ContactListScreen(app: App, onOpen: (Long) -> Unit, onNew: (Long) -> Unit) {
     }
 }
 
-private fun letterOf(row: ContactRow): String {
-    val first = row.sortKey.firstOrNull() ?: return "#"
+/** Heading above a row for the chosen order; empty when the order has no headings. */
+private fun letterOf(row: ContactRow, sortMode: String): String {
+    val key = when (sortMode) {
+        "RECENT" -> return ""
+        "FIRST" -> row.sortKeyGiven
+        "ORG" -> row.organization.lowercase(Locale.ROOT).ifBlank { return "–" }
+        else -> row.sortKey
+    }
+    val first = key.firstOrNull() ?: return "#"
     return if (first.isLetter()) first.uppercase() else "#"
 }
 
@@ -317,7 +357,7 @@ private fun ContactListItem(
     onLongClick: () -> Unit,
     onCall: () -> Unit,
 ) {
-    val hidden = book != null && !book.visibleToOtherApps
+    val hidden = book != null && !Visibility.effective(row.visibility, book.visibleToOtherApps)
     ListItem(
         modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick),
         colors = ListItemDefaults.colors(

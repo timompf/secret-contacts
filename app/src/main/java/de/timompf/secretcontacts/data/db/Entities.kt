@@ -18,7 +18,14 @@ data class BookEntity(
     val syncToken: String? = null,
     val lastSync: Long = 0,
     val lastError: String? = null,
-)
+) {
+    /** Local books live only on this device and are never synced. */
+    val isLocal: Boolean get() = url.startsWith(LOCAL_PREFIX)
+
+    companion object {
+        const val LOCAL_PREFIX = "local:"
+    }
+}
 
 @Entity(
     tableName = "contacts",
@@ -43,6 +50,10 @@ data class ContactEntity(
     val searchText: String = "",
     /** Changes whenever the vCard changes, used to refresh the copy in the Android contact store. */
     val contentHash: String = "",
+    /** Override of the book's visibility: VISIBLE, HIDDEN or null. Derived from the vCard. */
+    val visibility: String? = null,
+    /** Sort key with the first name first. */
+    @ColumnInfo(defaultValue = "") val sortKeyGiven: String = "",
 )
 
 @Entity(
@@ -66,6 +77,8 @@ data class ContactRow(
     val sortKey: String,
     val organization: String,
     val searchText: String,
+    val visibility: String?,
+    val sortKeyGiven: String,
 )
 
 /** A number with the contact it belongs to. */
@@ -75,6 +88,7 @@ data class NumberOwner(
     val displayName: String,
     val bookId: Long,
     val sim: String?,
+    val visibility: String?,
 )
 
 data class MirrorRow(

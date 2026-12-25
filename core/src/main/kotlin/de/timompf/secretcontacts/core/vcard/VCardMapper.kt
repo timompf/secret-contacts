@@ -4,6 +4,7 @@ import de.timompf.secretcontacts.core.model.ContactData
 import de.timompf.secretcontacts.core.model.LabeledValue
 import de.timompf.secretcontacts.core.model.PostalAddress
 import de.timompf.secretcontacts.core.model.ValueType
+import de.timompf.secretcontacts.core.model.Visibility
 import ezvcard.Ezvcard
 import ezvcard.VCard
 import ezvcard.VCardVersion
@@ -29,6 +30,8 @@ data class ParseResult(val contacts: List<ParsedCard>, val failed: Int)
 
 /** Translates between vCard text and [ContactData], keeping properties the app does not know. */
 object VCardMapper {
+    /** Stored in the vCard so that the override survives a reinstall and never falls back to „visible“ unnoticed. */
+    const val VISIBILITY = "X-SECRETCONTACTS-VISIBILITY"
     private const val OMIT_YEAR = "X-APPLE-OMIT-YEAR"
     private const val OMIT_YEAR_VALUE = 1604
 
@@ -125,6 +128,8 @@ object VCardMapper {
             birthday = card.birthday?.let(::birthdayText),
             note = card.notes.firstOrNull()?.value.orEmpty(),
             photo = card.photos.firstOrNull()?.data,
+            visibility = card.getExtendedProperty(VISIBILITY)?.value?.trim()?.uppercase()
+                ?.takeIf { it == Visibility.VISIBLE || it == Visibility.HIDDEN },
         )
     }
 
@@ -200,6 +205,9 @@ object VCardMapper {
             card.notes.clear()
             if (d.note.isNotBlank()) card.addNote(d.note)
         }
+
+        card.removeExtendedProperty(VISIBILITY)
+        d.visibility?.let { card.addExtendedProperty(VISIBILITY, it) }
 
         val oldPhoto = card.photos.firstOrNull()?.data
         if (!(oldPhoto?.contentEquals(d.photo) ?: (d.photo == null))) {
