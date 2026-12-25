@@ -2,7 +2,7 @@
 
 Diese Punkte lassen sich nur auf dem Handy prüfen. Bitte einmal durchgehen und melden, was nicht klappt.
 
-## Berechtigungen (Einstellungen → Anrufe)
+## Berechtigungen (Einstellungen → Anrufer mit Namen anzeigen)
 
 - [ ] „Name bei eingehenden Anrufen“: App als Anrufer-ID-App festlegen.
 - [ ] „Fenster über der Telefon-App“: Einblenden über anderen Apps erlauben.
@@ -23,6 +23,14 @@ Diese Punkte lassen sich nur auf dem Handy prüfen. Bitte einmal durchgehen und 
 - [ ] Buch sichtbar schalten: Kontakte erscheinen in Google Kontakte unter dem Konto „Secret Contacts“ und in WhatsApp.
 - [ ] Buch wieder verstecken: Kontakte verschwinden dort.
 - [ ] Kontakte des versteckten Buchs tauchen in keiner anderen App auf.
+
+## Neues Design
+
+- [ ] Reiter wechseln: Liste, Leiste unten und Symbole der Statusleiste passen zur hellen oder dunklen Seite.
+- [ ] Im Kontakt unten von „Versteckt“ auf „Sichtbar“ wechseln: Die App fragt nach, danach wird die Ansicht hell.
+- [ ] Beim Bearbeiten den anderen Reiter antippen und speichern: Der Kontakt liegt danach im anderen Buch.
+- [ ] Suche findet Kontakte aus beiden Büchern.
+- [ ] Große Schrift in den Android-Einstellungen: Nichts ist abgeschnitten.
 
 ## Anrufe
 

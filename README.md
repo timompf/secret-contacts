@@ -16,9 +16,10 @@ Bewusst nicht dabei: Gruppen, eigenes Wählfeld, eigene SMS-Ansicht. Änderungen
 
 ## Installieren
 
-1. Im Repository unter **Actions** den neuesten erfolgreichen Lauf „Build“ öffnen.
-2. Unter **Artifacts** `secret-contacts-debug` herunterladen und entpacken. Sobald ein Signierschlüssel hinterlegt ist, gibt es zusätzlich `secret-contacts-release`, siehe [docs/signierschluessel.md](docs/signierschluessel.md).
-3. Die APK auf dem Handy öffnen und die Installation aus dieser Quelle erlauben.
+1. Unter [Releases](https://github.com/timompf/secret-contacts/releases/latest) die Datei `secret-contacts.apk` auf das Handy laden.
+2. Die APK öffnen und die Installation aus dieser Quelle erlauben.
+
+Den jeweils neuesten Stand von `main` gibt es dort als Vorabversion „Aktueller Stand“.
 
 Die Debug-APK und die signierte APK haben unterschiedliche Signaturen. Wer von der einen auf die andere wechselt, muss die App einmal deinstallieren und neu einrichten. Die Kontakte liegen auf dem Server und kommen beim Abgleich zurück.
 

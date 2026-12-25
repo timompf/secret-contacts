@@ -6,43 +6,52 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.DriveFileMove
-import androidx.compose.material.icons.automirrored.filled.Notes
-import androidx.compose.material.icons.filled.Business
-import androidx.compose.material.icons.filled.Cake
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.SimCard
-import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Message
+import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.outlined.Business
+import androidx.compose.material.icons.outlined.Cake
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.SimCard
+import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -50,6 +59,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -69,7 +79,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.timompf.secretcontacts.App
@@ -80,9 +93,14 @@ import de.timompf.secretcontacts.core.model.ValueType
 import de.timompf.secretcontacts.core.model.Visibility
 import de.timompf.secretcontacts.core.phone.PhoneNumbers
 import de.timompf.secretcontacts.ui.common.Avatar
-import de.timompf.secretcontacts.ui.common.BookBadge
-import de.timompf.secretcontacts.ui.common.SectionCard
+import de.timompf.secretcontacts.ui.common.FixedSlotText
+import de.timompf.secretcontacts.ui.common.LineRow
+import de.timompf.secretcontacts.ui.common.VisibilityLabel
 import de.timompf.secretcontacts.ui.common.rememberCaller
+import de.timompf.secretcontacts.ui.theme.SystemBarIcons
+import de.timompf.secretcontacts.ui.theme.World
+import de.timompf.secretcontacts.ui.theme.frameColor
+import de.timompf.secretcontacts.ui.theme.worldBackground
 import kotlinx.coroutines.launch
 
 @Composable
@@ -101,6 +119,7 @@ fun formatBirthday(value: String): String {
     return value
 }
 
+/** A contact in the colors of its world: light when other apps can see it, dark when it is hidden. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Unit) {
@@ -118,197 +137,167 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
     var confirmDelete by remember { mutableStateOf(false) }
     var chooseTarget by remember { mutableStateOf(false) }
     var chooseSim by remember { mutableStateOf(false) }
-    var chooseVisibility by remember { mutableStateOf(false) }
+    var confirmVisible by remember { mutableStateOf<VisibilityChoice?>(null) }
+    var waitingForPermission by remember { mutableStateOf<VisibilityChoice?>(null) }
     val contactsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.all { it }) scope.launch { app.repository.setContactVisibility(id, Visibility.VISIBLE) }
+        val choice = waitingForPermission
+        waitingForPermission = null
+        if (choice != null && result.values.all { it }) scope.launch { app.repository.setContactVisibility(id, choice.value) }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
-                },
-                actions = {
-                    if (data != null) {
-                        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit)) }
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more)) }
+    if (current == null || data == null || book == null) {
+        // The world is not known yet, so nothing is shown in the wrong colors.
+        Box(Modifier.fillMaxSize().background(frameColor()))
+        return
+    }
+    val hidden = !Visibility.effective(data.visibility, book.visibleToOtherApps)
+
+    World(hidden) {
+        val scheme = MaterialTheme.colorScheme
+        Scaffold(
+            containerColor = scheme.background,
+            // The panel at the end reaches down to the edge of the screen.
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            topBar = {
+                TopAppBar(
+                    title = {},
+                    navigationIcon = {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.back)) }
+                    },
+                    actions = {
+                        IconButton(onClick = onEdit) { Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.edit)) }
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.more)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             if (books.size > 1) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.move)) },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.DriveFileMove, contentDescription = null) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, contentDescription = null) },
                                     onClick = { menu = false; chooseTarget = true },
                                 )
                             }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.delete)) },
-                                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                                leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
                                 onClick = { menu = false; confirmDelete = true },
                             )
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
-        },
-    ) { padding ->
-        if (current == null || data == null) {
-            Box(Modifier.padding(padding).fillMaxSize())
-            return@Scaffold
-        }
-        Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // Header
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                val bitmap = remember(data.photo) {
-                    data.photo?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() }
-                }
-                if (bitmap != null) {
-                    Image(bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(96.dp).clip(CircleShape))
-                } else {
-                    Avatar(data.displayName, size = 96.dp)
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(data.displayName, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-                if (data.organization.isNotBlank() && data.organization != data.displayName) {
-                    Text(data.organization, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (book != null) {
-                    Spacer(Modifier.height(8.dp))
-                    BookBadge(book, hidden = !Visibility.effective(data.visibility, book.visibleToOtherApps))
-                }
-            }
-
-            // Main actions
-            val firstNumber = data.phones.firstOrNull()?.value
-            if (firstNumber != null) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    FilledTonalButton(onClick = { caller.call(firstNumber, current.sim, book?.defaultSim) }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.call))
-                    }
-                    FilledTonalButton(onClick = { Dialer.sms(context, firstNumber) }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Filled.Sms, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.sms))
-                    }
-                }
-            }
-
-            if (data.phones.isNotEmpty()) {
-                SectionCard(stringResource(R.string.section_phone)) {
-                    for (phone in data.phones) {
-                        ListItem(
-                            headlineContent = { Text(PhoneNumbers.pretty(phone.value, region)) },
-                            supportingContent = { Text(typeLabel(phone.type)) },
-                            leadingContent = { Icon(Icons.Filled.Call, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                            trailingContent = {
-                                IconButton(onClick = { Dialer.sms(context, phone.value) }) {
-                                    Icon(Icons.Filled.Sms, contentDescription = stringResource(R.string.sms), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            modifier = Modifier.combinedClickable(
-                                onClick = { caller.call(phone.value, current.sim, book?.defaultSim) },
-                                onLongClick = { caller.call(phone.value, current.sim, book?.defaultSim, forcePicker = true) },
-                            ),
-                        )
-                    }
-                    if (sims.size > 1) {
-                        val simLabel = sims.firstOrNull { it.id == current.sim }?.label
-                            ?: sims.firstOrNull { it.id == book?.defaultSim }?.label?.let { stringResource(R.string.sim_from_book, it) }
-                            ?: stringResource(R.string.sim_ask)
-                        ListItem(
-                            headlineContent = { Text(stringResource(R.string.sim_for_contact)) },
-                            supportingContent = { Text(simLabel) },
-                            leadingContent = { Icon(Icons.Filled.SimCard, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            modifier = Modifier.clickable { chooseSim = true },
-                        )
-                    }
-                }
-            }
-
-            if (data.emails.isNotEmpty()) {
-                SectionCard(stringResource(R.string.section_email)) {
-                    for (mail in data.emails) {
-                        InfoRow(Icons.Filled.Email, mail.value, typeLabel(mail.type)) { Dialer.email(context, mail.value) }
-                    }
-                }
-            }
-
-            if (data.addresses.isNotEmpty()) {
-                SectionCard(stringResource(R.string.section_address)) {
-                    for (address in data.addresses) InfoRow(Icons.Filled.Place, address.formatted(), typeLabel(address.type), null)
-                }
-            }
-
-            if (data.birthday != null || data.note.isNotBlank() || (data.organization.isNotBlank() && data.organization == data.displayName)) {
-                SectionCard(stringResource(R.string.section_more)) {
-                    data.birthday?.let { InfoRow(Icons.Filled.Cake, formatBirthday(it), stringResource(R.string.field_birthday), null) }
-                    if (data.organization.isNotBlank() && data.organization == data.displayName) {
-                        InfoRow(Icons.Filled.Business, data.organization, stringResource(R.string.field_organization), null)
-                    }
-                    if (data.note.isNotBlank()) InfoRow(Icons.AutoMirrored.Filled.Notes, data.note, stringResource(R.string.field_note), null)
-                }
-            }
-
-            if (book != null) {
-                SectionCard(stringResource(R.string.section_visibility)) {
-                    val bookState = stringResource(if (book.visibleToOtherApps) R.string.book_visible_short else R.string.book_hidden_short)
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                when (data.visibility) {
-                                    Visibility.VISIBLE -> stringResource(R.string.visibility_always_visible)
-                                    Visibility.HIDDEN -> stringResource(R.string.visibility_always_hidden)
-                                    else -> stringResource(R.string.visibility_like_book, bookState)
-                                },
-                            )
-                        },
-                        supportingContent = {
-                            Text(
-                                stringResource(
-                                    if (Visibility.effective(data.visibility, book.visibleToOtherApps)) R.string.visibility_effect_visible
-                                    else R.string.visibility_effect_hidden,
-                                ),
-                            )
-                        },
-                        leadingContent = {
-                            if (Visibility.effective(data.visibility, book.visibleToOtherApps)) {
-                                Icon(Icons.Filled.Visibility, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            } else {
-                                Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                            }
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable { chooseVisibility = true },
-                    )
-                }
-            }
-
-            if (current.state != "SYNCED") {
-                Text(
-                    stringResource(R.string.pending_upload),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = scheme.background,
+                        scrolledContainerColor = scheme.background,
+                        navigationIconContentColor = scheme.onBackground,
+                        actionIconContentColor = scheme.onBackground,
+                    ),
                 )
+            },
+        ) { padding ->
+            BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight), verticalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.padding(horizontal = 20.dp)) {
+                        Header(data.displayName, data.photo, data.organization.takeIf { it.isNotBlank() && it != data.displayName }, book.name, hidden)
+
+                        // Main actions
+                        val firstNumber = data.phones.firstOrNull()?.value
+                        val firstMail = data.emails.firstOrNull()?.value
+                        if (firstNumber != null || firstMail != null) {
+                            Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (firstNumber != null) {
+                                    ActionTile(Icons.Outlined.Call, stringResource(R.string.call), main = true, modifier = Modifier.weight(1f)) {
+                                        caller.call(firstNumber, current.sim, book.defaultSim)
+                                    }
+                                    ActionTile(Icons.AutoMirrored.Outlined.Message, stringResource(R.string.sms), main = false, modifier = Modifier.weight(1f)) {
+                                        Dialer.sms(context, firstNumber)
+                                    }
+                                }
+                                if (firstMail != null) {
+                                    ActionTile(Icons.Outlined.Email, stringResource(R.string.section_email), main = false, modifier = Modifier.weight(1f)) {
+                                        Dialer.email(context, firstMail)
+                                    }
+                                }
+                            }
+                        }
+
+                        for (phone in data.phones) {
+                            LineRow(
+                                icon = when (phone.type) {
+                                    ValueType.WORK -> Icons.Outlined.WorkOutline
+                                    ValueType.HOME -> Icons.Outlined.Home
+                                    else -> Icons.Outlined.Call
+                                },
+                                title = PhoneNumbers.pretty(phone.value, region),
+                                subtitle = typeLabel(phone.type),
+                                modifier = Modifier.combinedClickable(
+                                    onClick = { caller.call(phone.value, current.sim, book.defaultSim) },
+                                    onLongClick = { caller.call(phone.value, current.sim, book.defaultSim, forcePicker = true) },
+                                ),
+                            ) {
+                                IconButton(onClick = { Dialer.sms(context, phone.value) }) {
+                                    Icon(Icons.AutoMirrored.Outlined.Message, contentDescription = stringResource(R.string.sms))
+                                }
+                            }
+                        }
+                        for (mail in data.emails) {
+                            LineRow(Icons.Outlined.Email, mail.value, typeLabel(mail.type), Modifier.clickable { Dialer.email(context, mail.value) })
+                        }
+                        for (address in data.addresses) LineRow(Icons.Outlined.Place, address.formatted(), typeLabel(address.type))
+                        data.birthday?.let { LineRow(Icons.Outlined.Cake, formatBirthday(it), stringResource(R.string.field_birthday)) }
+                        if (data.organization.isNotBlank() && data.organization == data.displayName) {
+                            LineRow(Icons.Outlined.Business, data.organization, stringResource(R.string.field_organization))
+                        }
+                        if (data.note.isNotBlank()) LineRow(Icons.AutoMirrored.Outlined.Notes, data.note, stringResource(R.string.field_note))
+                        if (data.phones.isNotEmpty() && sims.size > 1) {
+                            val simLabel = sims.firstOrNull { it.id == current.sim }?.label
+                                ?: sims.firstOrNull { it.id == book.defaultSim }?.label?.let { stringResource(R.string.sim_from_book, it) }
+                                ?: stringResource(R.string.sim_ask)
+                            LineRow(Icons.Outlined.SimCard, simLabel, stringResource(R.string.sim_for_contact), Modifier.clickable { chooseSim = true }) {
+                                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = scheme.onSurfaceVariant)
+                            }
+                        }
+                        if (current.state != "SYNCED" && !book.isLocal) {
+                            LineRow(Icons.Outlined.CloudUpload, stringResource(R.string.pending_title), stringResource(R.string.pending_upload))
+                        }
+                        Spacer(Modifier.height(24.dp))
+                    }
+
+                    VisibilityPanel(hidden, data.visibility) { value ->
+                        val visibleAfter = Visibility.effective(value, book.visibleToOtherApps)
+                        when {
+                            value == data.visibility -> Unit
+                            // Other apps may copy the contact, so this step is always confirmed.
+                            visibleAfter && hidden -> confirmVisible = VisibilityChoice(value)
+                            else -> scope.launch { app.repository.setContactVisibility(id, value) }
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.height(24.dp))
+            SystemBarIcons(top = scheme.background, bottom = worldBackground(!hidden))
         }
     }
 
+    confirmVisible?.let { choice ->
+        AlertDialog(
+            onDismissRequest = { confirmVisible = null },
+            title = { Text(stringResource(R.string.visible_confirm_title, data.displayName)) },
+            text = { Text(stringResource(R.string.visible_contact_confirm_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmVisible = null
+                    if (app.mirror.hasPermission()) {
+                        scope.launch { app.repository.setContactVisibility(id, choice.value) }
+                    } else {
+                        // Showing a contact to other apps needs access to the Android contact store.
+                        waitingForPermission = choice
+                        contactsPermission.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS))
+                    }
+                }) { Text(stringResource(R.string.visible_confirm_yes)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmVisible = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.delete_one_title, data?.displayName.orEmpty())) },
+            title = { Text(stringResource(R.string.delete_one_title, data.displayName)) },
             text = { Text(stringResource(R.string.delete_text)) },
             confirmButton = {
                 TextButton(onClick = {
@@ -325,7 +314,7 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
     if (chooseTarget) {
         BookPickerDialog(
             title = stringResource(R.string.move_title),
-            books = books.filter { it.id != current?.bookId },
+            books = books.filter { it.id != current.bookId },
             onDismiss = { chooseTarget = false },
             onPick = { target ->
                 chooseTarget = false
@@ -336,46 +325,11 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
             },
         )
     }
-    if (chooseVisibility && book != null) {
-        val bookState = stringResource(if (book.visibleToOtherApps) R.string.book_visible_short else R.string.book_hidden_short)
-        val options = listOf(
-            null to stringResource(R.string.visibility_like_book, bookState),
-            Visibility.VISIBLE to stringResource(R.string.visibility_always_visible),
-            Visibility.HIDDEN to stringResource(R.string.visibility_always_hidden),
-        )
-        AlertDialog(
-            onDismissRequest = { chooseVisibility = false },
-            title = { Text(stringResource(R.string.section_visibility)) },
-            text = {
-                Column {
-                    for ((value, label) in options) {
-                        ListItem(
-                            headlineContent = { Text(label) },
-                            leadingContent = { RadioButton(selected = data?.visibility == value, onClick = null) },
-                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                chooseVisibility = false
-                                if (value == Visibility.VISIBLE && !app.mirror.hasPermission()) {
-                                    // Showing a contact to other apps needs access to the Android contact store.
-                                    contactsPermission.launch(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS))
-                                } else {
-                                    scope.launch { app.repository.setContactVisibility(id, value) }
-                                }
-                            },
-                        )
-                    }
-                    Text(stringResource(R.string.visibility_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { chooseVisibility = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
     if (chooseSim) {
         SimChoiceDialog(
             title = stringResource(R.string.sim_for_contact),
             noneLabel = stringResource(R.string.sim_like_book),
-            selected = current?.sim,
+            selected = current.sim,
             onDismiss = { chooseSim = false },
             onPick = { sim ->
                 chooseSim = false
@@ -385,15 +339,95 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
     }
 }
 
+/** Wraps the chosen override, because „like the book“ is stored as null. */
+private class VisibilityChoice(val value: String?)
+
 @Composable
-private fun InfoRow(icon: ImageVector, text: String, label: String, onClick: (() -> Unit)?) {
-    ListItem(
-        headlineContent = { Text(text) },
-        supportingContent = { Text(label) },
-        leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
-    )
+private fun Header(name: String, photo: ByteArray?, organization: String?, bookName: String, hidden: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        val bitmap = remember(photo) { photo?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } }
+        if (bitmap != null) {
+            Image(bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(84.dp).clip(CircleShape))
+        } else {
+            Avatar(name, size = 84.dp)
+        }
+        Spacer(Modifier.width(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+            if (organization != null) {
+                Text(organization, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            VisibilityLabel(hidden, Modifier.padding(top = 4.dp), prefix = bookName)
+        }
+    }
+}
+
+@Composable
+private fun ActionTile(icon: ImageVector, label: String, main: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.large,
+        color = if (main) scheme.primaryContainer else scheme.surface,
+        contentColor = if (main) scheme.onPrimaryContainer else scheme.onSurface,
+        modifier = modifier.heightIn(min = 76.dp),
+    ) {
+        Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.height(6.dp))
+            FixedSlotText { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+    }
+}
+
+/** Lies in the opposite world, so that the way to the other side is visible. */
+@Composable
+private fun VisibilityPanel(hidden: Boolean, selected: String?, onPick: (String?) -> Unit) {
+    World(!hidden) {
+        val scheme = MaterialTheme.colorScheme
+        Surface(color = scheme.background, contentColor = scheme.onBackground, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(20.dp).navigationBarsPadding()) {
+                Text(stringResource(R.string.visibility_question), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(if (hidden) R.string.visibility_effect_hidden else R.string.visibility_effect_visible),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 14.dp),
+                )
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(scheme.outlineVariant).padding(4.dp).selectableGroup(),
+                ) {
+                    val options = listOf(
+                        null to R.string.visibility_short_book,
+                        Visibility.VISIBLE to R.string.visible,
+                        Visibility.HIDDEN to R.string.hidden,
+                    )
+                    for ((value, label) in options) {
+                        val active = value == selected
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(MaterialTheme.shapes.small)
+                                .background(if (active) scheme.onBackground else Color.Transparent)
+                                .selectable(active, role = Role.RadioButton) { onPick(value) }
+                                .heightIn(min = 48.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            FixedSlotText {
+                                Text(
+                                    stringResource(label),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (active) scheme.background else scheme.onBackground,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** Lets the user choose one of the SIM cards or „none“. */
@@ -411,7 +445,7 @@ fun SimChoiceDialog(title: String, noneLabel: String, selected: String?, onDismi
                     ListItem(
                         headlineContent = { Text(label) },
                         leadingContent = {
-                            androidx.compose.material3.RadioButton(selected = selected == id || (id == null && sims.none { it.id == selected }), onClick = null)
+                            RadioButton(selected = selected == id || (id == null && sims.none { it.id == selected }), onClick = null)
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.fillMaxWidth().clickable { onPick(id) },

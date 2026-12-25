@@ -14,51 +14,69 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.PhoneCallback
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.SimCard
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.SyncProblem
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,16 +87,21 @@ import de.timompf.secretcontacts.calls.CallerOverlay
 import de.timompf.secretcontacts.calls.Sims
 import de.timompf.secretcontacts.data.SyncStatus
 import de.timompf.secretcontacts.data.db.BookEntity
-import de.timompf.secretcontacts.ui.common.SectionCard
+import de.timompf.secretcontacts.ui.common.LineRow
+import de.timompf.secretcontacts.ui.common.PrimaryButton
+import de.timompf.secretcontacts.ui.common.ScreenTitle
+import de.timompf.secretcontacts.ui.common.VisibilityIcon
+import de.timompf.secretcontacts.ui.common.WorldCard
+import de.timompf.secretcontacts.ui.common.coralSwitchColors
+import de.timompf.secretcontacts.ui.common.tabOrder
 import de.timompf.secretcontacts.ui.contacts.SimChoiceDialog
-import de.timompf.secretcontacts.ui.theme.BookColors
+import de.timompf.secretcontacts.ui.theme.SystemBarIcons
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, onConnect: () -> Unit, onLoggedOut: () -> Unit) {
     val context = LocalContext.current
@@ -126,6 +149,7 @@ fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, on
     val batteryFree = remember(tick) {
         context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
     }
+    val hasPhone = remember(tick) { Sims.hasPermission(context) }
     val sims = remember(tick) { Sims.available(context) }
     val counts = remember(rows) { rows.groupingBy { it.bookId }.eachCount() }
 
@@ -138,27 +162,47 @@ fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, on
     val roleRequest = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { tick++ }
     val phonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.nav_settings)) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+    val allGranted = hasRole && canOverlay && hasPhone && batteryFree
+    var showAccount by rememberSaveable { mutableStateOf(false) }
+    // Open from the start while something is missing, otherwise out of the way.
+    var showCalls by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val callsOpen = showCalls ?: !allGranted
+
+    val scheme = MaterialTheme.colorScheme
+    SystemBarIcons(top = scheme.background, bottom = scheme.surface)
+    Column(Modifier.fillMaxSize().background(scheme.background).statusBarsPadding().verticalScroll(rememberScrollState())) {
+        ScreenTitle(stringResource(R.string.nav_settings))
+
+        // --- Books ---------------------------------------------------------------------------
+        Column(Modifier.padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (book in tabOrder(books)) {
+                BookCard(
+                    book = book,
+                    count = counts[book.id] ?: 0,
+                    simLabel = if (sims.size > 1) sims.firstOrNull { it.id == book.defaultSim }?.label ?: stringResource(R.string.sim_ask) else null,
+                    onVisible = { on -> if (on) confirmVisible = book else scope.launch { app.repository.setVisible(book.id, false) } },
+                    onSim = { simFor = book },
+                    onExport = {
+                        exportBook = book
+                        exportTarget.launch(book.name.replace(Regex("[^\\p{L}\\p{N} _-]"), "").ifBlank { "kontakte" } + ".vcf")
+                    },
+                    onRename = { renameBook = book },
+                    onDelete = { deleteBook = book },
+                )
+            }
+        }
+        TextButton(onClick = { newBook = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.book_new))
+        }
+
+        Column(Modifier.padding(horizontal = 20.dp)) {
             // --- Account ---------------------------------------------------------------------
             if (account == null) {
-                SectionCard(stringResource(R.string.settings_account)) {
-                    Row2(stringResource(R.string.no_server_title), stringResource(R.string.no_server_sub))
-                    Row2(stringResource(R.string.connect_title), stringResource(R.string.connect_sub), onClick = onConnect)
-                }
-            } else SectionCard(stringResource(R.string.settings_account)) {
-                Row2(account.username, account.url)
+                LineRow(Icons.Outlined.PhoneAndroid, stringResource(R.string.no_server_title), stringResource(R.string.no_server_sub))
+                LinkRow(Icons.Outlined.Dns, stringResource(R.string.connect_title), stringResource(R.string.connect_sub), onClick = onConnect)
+            } else {
                 val last = books.maxOfOrNull { it.lastSync } ?: 0L
                 val syncText = when {
                     status.running -> stringResource(R.string.sync_running)
@@ -166,91 +210,45 @@ fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, on
                     last == 0L -> stringResource(R.string.sync_never)
                     else -> stringResource(R.string.sync_last, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(last)))
                 }
-                Row2(
-                    stringResource(R.string.sync_now),
+                LineRow(
+                    if (status.failed) Icons.Outlined.SyncProblem else Icons.Outlined.Sync,
+                    stringResource(R.string.sync_title),
                     if (pending > 0 && !status.running) syncText + "\n" + stringResource(R.string.sync_pending, pending) else syncText,
-                    error = status.failed,
-                    onClick = if (status.running) null else { { scope.launch { app.repository.syncAll() }; Unit } },
-                )
-                val conflicts = remember(status) { app.prefs.lastConflicts }
+                    iconTint = if (status.failed) scheme.error else scheme.onSurfaceVariant,
+                    subtitleColor = if (status.failed) scheme.error else scheme.onSurfaceVariant,
+                ) {
+                    PrimaryButton(
+                        onClick = { scope.launch { app.repository.syncAll() } },
+                        enabled = !status.running,
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                    ) { Text(stringResource(R.string.sync_button)) }
+                }
+                val conflicts = remember(status, tick) { app.prefs.lastConflicts }
                 if (conflicts.isNotEmpty()) {
-                    Row2(
+                    LineRow(
+                        Icons.Outlined.Info,
                         stringResource(R.string.conflict_title),
                         stringResource(R.string.conflict_text, conflicts) + "\n" + stringResource(R.string.conflict_dismiss),
-                        onClick = { app.prefs.lastConflicts = ""; tick++ },
+                        Modifier.clickable { app.prefs.lastConflicts = ""; tick++ },
                     )
                 }
-                Row2(stringResource(R.string.books_change_title), stringResource(R.string.books_change_sub), onClick = onChangeBooks)
-                Row2(stringResource(R.string.logout), stringResource(R.string.logout_sub), onClick = { confirmLogout = true })
-            }
-
-            // --- Books -----------------------------------------------------------------------
-            Text(stringResource(R.string.settings_books), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
-            for (book in books) {
-                SectionCard(title = null) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (book.visibleToOtherApps) {
-                            Box(Modifier.size(12.dp).clip(CircleShape).background(BookColors[book.color.mod(BookColors.size)]))
-                        } else {
-                            Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(book.name, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                stringResource(R.string.book_count, counts[book.id] ?: 0) +
-                                    if (book.isLocal) " · " + stringResource(R.string.book_local) else "",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.book_visible)) },
-                        supportingContent = {
-                            Text(stringResource(if (book.visibleToOtherApps) R.string.book_visible_on else R.string.book_visible_off))
-                        },
-                        trailingContent = {
-                            Switch(
-                                checked = book.visibleToOtherApps,
-                                onCheckedChange = { on ->
-                                    if (on) confirmVisible = book else scope.launch { app.repository.setVisible(book.id, false) }
-                                },
-                            )
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    )
-                    if (sims.size > 1) {
-                        Row2(
-                            stringResource(R.string.sim_for_book),
-                            sims.firstOrNull { it.id == book.defaultSim }?.label ?: stringResource(R.string.sim_ask),
-                            onClick = { simFor = book },
-                        )
-                    }
-                    Row2(stringResource(R.string.export_title), stringResource(R.string.export_sub), onClick = {
-                        exportBook = book
-                        exportTarget.launch(book.name.replace(Regex("[^\\p{L}\\p{N} _-]"), "").ifBlank { "kontakte" } + ".vcf")
-                    })
-                    if (book.isLocal) {
-                        Row {
-                            TextButton(onClick = { renameBook = book }, modifier = Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.book_rename)) }
-                            TextButton(onClick = { deleteBook = book }) { Text(stringResource(R.string.book_delete), color = MaterialTheme.colorScheme.error) }
-                        }
-                    }
-                    book.lastError?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                    }
+                GroupRow(Icons.Outlined.Dns, stringResource(R.string.settings_account_group), account.username, showAccount) { showAccount = !showAccount }
+                if (showAccount) {
+                    LineRow(null, account.username, account.url, Modifier.padding(start = 38.dp), divider = false)
+                    LinkRow(null, stringResource(R.string.books_change_title), stringResource(R.string.books_change_sub), Modifier.padding(start = 38.dp), divider = false, onClick = onChangeBooks)
+                    LinkRow(null, stringResource(R.string.logout), stringResource(R.string.logout_sub), Modifier.padding(start = 38.dp), divider = false) { confirmLogout = true }
                 }
-            }
-
-            OutlinedButton(onClick = { newBook = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.book_new))
             }
 
             // --- Calls -----------------------------------------------------------------------
-            Text(stringResource(R.string.settings_calls), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
-            SectionCard(title = null) {
+            GroupRow(
+                Icons.Outlined.PhoneCallback,
+                stringResource(R.string.settings_calls_group),
+                stringResource(if (allGranted) R.string.calls_all_granted else R.string.calls_missing),
+                callsOpen,
+                error = !allGranted,
+            ) { showCalls = !callsOpen }
+            if (callsOpen) {
                 StatusRow(
                     stringResource(R.string.perm_role),
                     stringResource(if (hasRole) R.string.perm_role_on else R.string.perm_role_off),
@@ -269,8 +267,8 @@ fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, on
                 }
                 StatusRow(
                     stringResource(R.string.perm_phone),
-                    stringResource(if (Sims.hasPermission(context)) R.string.perm_phone_on else R.string.perm_phone_off),
-                    ok = remember(tick) { Sims.hasPermission(context) },
+                    stringResource(if (hasPhone) R.string.perm_phone_on else R.string.perm_phone_off),
+                    ok = hasPhone,
                 ) {
                     phonePermission.launch(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_PHONE_NUMBERS, Manifest.permission.CALL_PHONE, Manifest.permission.READ_CALL_LOG))
                 }
@@ -281,33 +279,27 @@ fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, on
                 ) {
                     open(context, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")))
                 }
-                Row2(stringResource(R.string.perm_restricted), stringResource(R.string.perm_restricted_sub), onClick = {
+                LinkRow(null, stringResource(R.string.perm_restricted), stringResource(R.string.perm_restricted_sub), Modifier.padding(start = 38.dp), divider = false) {
                     open(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-                })
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.directory_title)) },
-                    supportingContent = { Text(stringResource(R.string.directory_sub)) },
-                    trailingContent = {
-                        Switch(checked = directory, onCheckedChange = { on ->
-                            if (on) confirmDirectory = true else {
-                                directory = false
-                                app.prefs.directoryEnabled = false
-                                notifyDirectoryChange(context)
-                            }
-                        })
+                }
+            }
+            LineRow(Icons.Outlined.Science, stringResource(R.string.directory_title), stringResource(R.string.directory_sub)) {
+                Switch(
+                    checked = directory,
+                    onCheckedChange = { on ->
+                        if (on) confirmDirectory = true else {
+                            directory = false
+                            app.prefs.directoryEnabled = false
+                            notifyDirectoryChange(context)
+                        }
                     },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    colors = coralSwitchColors(),
                 )
             }
 
             // --- Import and about ------------------------------------------------------------
-            SectionCard(stringResource(R.string.settings_data)) {
-                Row2(stringResource(R.string.import_title), stringResource(R.string.import_sub), onClick = onImport)
-            }
-            SectionCard(stringResource(R.string.settings_about)) {
-                Row2(stringResource(R.string.app_name), stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
-            }
+            LinkRow(Icons.Outlined.FileDownload, stringResource(R.string.import_title), stringResource(R.string.import_sub), onClick = onImport)
+            LineRow(Icons.Outlined.Info, stringResource(R.string.app_name), stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -428,31 +420,109 @@ private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, on
     )
 }
 
+/** A book in the colors of its world, with everything that can be set for it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Row2(title: String, subtitle: String, error: Boolean = false, onClick: (() -> Unit)? = null) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = {
-            if (subtitle.isNotEmpty()) Text(subtitle, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-        },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = if (onClick != null) Modifier.fillMaxWidth().clickable(onClick = onClick) else Modifier.fillMaxWidth(),
-    )
+private fun BookCard(
+    book: BookEntity,
+    count: Int,
+    simLabel: String?,
+    onVisible: (Boolean) -> Unit,
+    onSim: () -> Unit,
+    onExport: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    WorldCard(hidden = !book.visibleToOtherApps, shape = RoundedCornerShape(26.dp)) {
+        val scheme = MaterialTheme.colorScheme
+        Column(Modifier.padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 6.dp)) {
+            Row(
+                Modifier.toggleable(book.visibleToOtherApps, role = Role.Switch, onValueChange = onVisible),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                VisibilityIcon(!book.visibleToOtherApps, Modifier.size(24.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(book.name, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        stringResource(R.string.book_count, count) + if (book.isLocal) " · " + stringResource(R.string.book_local) else "",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    Text(
+                        stringResource(if (book.visibleToOtherApps) R.string.book_visible_on else R.string.book_visible_off),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Switch(checked = book.visibleToOtherApps, onCheckedChange = null, colors = coralSwitchColors())
+            }
+            book.lastError?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = scheme.error, modifier = Modifier.padding(top = 8.dp))
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 4.dp)) {
+                if (simLabel != null) {
+                    CardAction(Icons.Outlined.SimCard, simLabel, description = stringResource(R.string.sim_for_book) + ": " + simLabel, onClick = onSim)
+                }
+                CardAction(Icons.Outlined.Save, stringResource(R.string.export_title), onClick = onExport)
+                if (book.isLocal) {
+                    CardAction(Icons.Outlined.Edit, stringResource(R.string.book_rename), onClick = onRename)
+                    CardAction(Icons.Outlined.Delete, stringResource(R.string.book_delete), color = scheme.error, onClick = onDelete)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardAction(icon: ImageVector, label: String, description: String = label, color: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 0.dp),
+        colors = ButtonDefaults.textButtonColors(contentColor = color),
+        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = description },
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun LinkRow(icon: ImageVector?, title: String, subtitle: String, modifier: Modifier = Modifier, divider: Boolean = true, onClick: () -> Unit) {
+    LineRow(icon, title, subtitle, Modifier.clickable(onClick = onClick).then(modifier), divider = divider) {
+        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Opens and closes the rows below it. */
+@Composable
+private fun GroupRow(icon: ImageVector, title: String, subtitle: String, open: Boolean, error: Boolean = false, onToggle: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val state = stringResource(if (open) R.string.state_expanded else R.string.state_collapsed)
+    LineRow(
+        icon,
+        title,
+        subtitle,
+        Modifier.clickable(onClick = onToggle).semantics { stateDescription = state },
+        subtitleColor = if (error) scheme.error else scheme.onSurfaceVariant,
+    ) {
+        Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null, tint = scheme.onSurfaceVariant)
+    }
 }
 
 @Composable
 private fun StatusRow(title: String, subtitle: String, ok: Boolean, onFix: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(subtitle) },
-        leadingContent = {
-            Icon(
-                if (ok) Icons.Filled.CheckCircle else Icons.Filled.ErrorOutline,
-                contentDescription = stringResource(if (ok) R.string.state_ok else R.string.state_missing),
-                tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-            )
-        },
-        trailingContent = { if (!ok) TextButton(onClick = onFix) { Text(stringResource(R.string.allow)) } },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    val scheme = MaterialTheme.colorScheme
+    val state = stringResource(if (ok) R.string.state_ok else R.string.state_missing)
+    LineRow(
+        if (ok) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
+        title,
+        subtitle,
+        Modifier.semantics { stateDescription = state },
+        iconTint = if (ok) scheme.onSurfaceVariant else scheme.error,
+        divider = false,
+        trailing = if (ok) null else { { TextButton(onClick = onFix) { Text(stringResource(R.string.allow)) } } },
     )
 }

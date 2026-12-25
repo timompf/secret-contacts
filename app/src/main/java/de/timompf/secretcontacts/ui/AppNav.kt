@@ -1,21 +1,34 @@
 package de.timompf.secretcontacts.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Contacts
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -25,12 +38,15 @@ import androidx.navigation.navArgument
 import de.timompf.secretcontacts.App
 import de.timompf.secretcontacts.R
 import de.timompf.secretcontacts.ui.calls.CallLogScreen
+import de.timompf.secretcontacts.ui.common.FixedSlotText
 import de.timompf.secretcontacts.ui.contacts.ContactDetailScreen
 import de.timompf.secretcontacts.ui.contacts.ContactEditScreen
 import de.timompf.secretcontacts.ui.contacts.ContactListScreen
 import de.timompf.secretcontacts.ui.settings.ImportScreen
 import de.timompf.secretcontacts.ui.settings.SettingsScreen
 import de.timompf.secretcontacts.ui.setup.SetupScreen
+import de.timompf.secretcontacts.ui.theme.World
+import de.timompf.secretcontacts.ui.theme.frameColor
 
 private val mainRoutes = listOf("contacts", "calls", "settings")
 
@@ -41,39 +57,60 @@ fun AppNav(app: App) {
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
 
+    // Null until the first load, so that no empty list flashes up.
+    val rows by app.repository.rows.collectAsStateWithLifecycle(initialValue = null)
+    val books by app.repository.books.collectAsStateWithLifecycle(initialValue = null)
+
+    // The contact list shows light or dark books, the bar below it follows.
+    var listHidden by rememberSaveable { mutableStateOf(false) }
+
     fun openEdit(id: Long = 0, book: Long = 0, number: String = "") {
         nav.navigate("edit?id=$id&book=$book&number=${android.net.Uri.encode(number)}")
     }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Screens without the bar take care of the system bars themselves.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (route in mainRoutes) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                    val items = listOf(
-                        Triple("contacts", Icons.Filled.Contacts, R.string.nav_contacts),
-                        Triple("calls", Icons.Filled.History, R.string.nav_calls),
-                        Triple("settings", Icons.Filled.Settings, R.string.nav_settings),
-                    )
-                    for ((target, icon, label) in items) {
-                        NavigationBarItem(
-                            selected = route == target,
-                            onClick = {
-                                nav.navigate(target) {
-                                    popUpTo("contacts") { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Icon(icon, contentDescription = null) },
-                            label = { Text(stringResource(label)) },
+                World(hidden = route == "contacts" && listHidden) {
+                    val scheme = MaterialTheme.colorScheme
+                    NavigationBar(containerColor = scheme.surface, tonalElevation = 0.dp) {
+                        val items = listOf(
+                            Triple("contacts", Icons.Outlined.People, R.string.nav_contacts),
+                            Triple("calls", Icons.Outlined.Call, R.string.nav_calls),
+                            Triple("settings", Icons.Outlined.Settings, R.string.nav_settings),
                         )
+                        for ((target, icon, label) in items) {
+                            val selected = route == target
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    nav.navigate(target) {
+                                        popUpTo("contacts") { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = { Icon(icon, contentDescription = null) },
+                                label = { FixedSlotText { Text(stringResource(label), fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1) } },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = scheme.onSecondaryContainer,
+                                    selectedTextColor = scheme.onSurface,
+                                    // In the dark theme the bar is brighter than the page, only the page color stands out on it.
+                                    indicatorColor = if (isSystemInDarkTheme()) scheme.background else scheme.secondaryContainer,
+                                    unselectedIconColor = scheme.onSurfaceVariant,
+                                    unselectedTextColor = scheme.onSurfaceVariant,
+                                ),
+                            )
+                        }
                     }
                 }
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = start, modifier = Modifier.padding(bottom = padding.calculateBottomPadding())) {
+        NavHost(nav, startDestination = start, modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
             composable("setup") {
                 SetupScreen(app, reselect = false, allowLocal = true, onBack = null, onDone = {
                     nav.navigate("contacts") { popUpTo("setup") { inclusive = true } }
@@ -87,10 +124,19 @@ fun AppNav(app: App) {
                 SetupScreen(app, reselect = false, allowLocal = false, onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() })
             }
             composable("contacts") {
+                val loadedRows = rows
+                val loadedBooks = books
+                if (loadedRows == null || loadedBooks == null) {
+                    Box(Modifier.fillMaxSize().background(frameColor()))
+                    return@composable
+                }
                 ContactListScreen(
                     app,
+                    rows = loadedRows,
+                    bookList = loadedBooks,
                     onOpen = { nav.navigate("contact/$it") },
                     onNew = { bookId -> openEdit(book = bookId) },
+                    onWorldChange = { listHidden = it },
                 )
             }
             composable("calls") {
@@ -128,7 +174,11 @@ fun AppNav(app: App) {
                     contactId = args?.getLong("id")?.takeIf { it != 0L },
                     initialBookId = args?.getLong("book")?.takeIf { it != 0L },
                     initialNumber = args?.getString("number").orEmpty(),
-                    onDone = { nav.popBackStack() },
+                    onDone = { moved ->
+                        nav.popBackStack()
+                        // A moved contact is a new one in the other book, the detail view of the old one is empty.
+                        if (moved) nav.popBackStack()
+                    },
                 )
             }
         }

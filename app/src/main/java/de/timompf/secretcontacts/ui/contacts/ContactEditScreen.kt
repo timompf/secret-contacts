@@ -9,40 +9,40 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -57,8 +57,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.timompf.secretcontacts.App
@@ -67,7 +70,16 @@ import de.timompf.secretcontacts.core.model.ContactData
 import de.timompf.secretcontacts.core.model.LabeledValue
 import de.timompf.secretcontacts.core.model.PostalAddress
 import de.timompf.secretcontacts.core.model.ValueType
-import de.timompf.secretcontacts.ui.common.SectionCard
+import de.timompf.secretcontacts.core.model.Visibility
+import de.timompf.secretcontacts.ui.common.BookTabs
+import de.timompf.secretcontacts.ui.common.FormField
+import de.timompf.secretcontacts.ui.common.PrimaryButton
+import de.timompf.secretcontacts.ui.common.TabPage
+import de.timompf.secretcontacts.ui.common.VisibilityLabel
+import de.timompf.secretcontacts.ui.common.tabOrder
+import de.timompf.secretcontacts.ui.theme.SystemBarIcons
+import de.timompf.secretcontacts.ui.theme.frameColor
+import de.timompf.secretcontacts.ui.theme.onFrameColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -96,16 +108,18 @@ fun parseBirthdayInput(text: String): String? {
     return if (year.isEmpty()) "--%02d-%02d".format(month, day) else "%s-%02d-%02d".format(year, month, day)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialNumber: String, onDone: () -> Unit) {
+fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialNumber: String, onDone: (moved: Boolean) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val books by app.repository.books.collectAsStateWithLifecycle(initialValue = emptyList())
+    val bookList by app.repository.books.collectAsStateWithLifecycle(initialValue = emptyList())
+    val books = remember(bookList) { tabOrder(bookList) }
 
     var loaded by remember { mutableStateOf(contactId == null) }
     var uid by remember { mutableStateOf("") }
     var bookId by remember { mutableStateOf(initialBookId ?: 0L) }
+    /** Book of an existing contact when the view was opened; another [bookId] moves the contact on saving. */
+    var originalBookId by remember { mutableStateOf<Long?>(null) }
     var given by remember { mutableStateOf("") }
     var family by remember { mutableStateOf("") }
     var organization by remember { mutableStateOf("") }
@@ -118,18 +132,18 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
     var visibility by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
-    var bookMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(contactId) {
         if (contactId != null) {
             val existing = app.repository.load(contactId)
             if (existing == null) {
-                onDone()
+                onDone(false)
                 return@LaunchedEffect
             }
             val d = existing.data
             uid = d.uid
             bookId = existing.entity.bookId
+            originalBookId = existing.entity.bookId
             given = d.givenName
             family = d.familyName
             organization = d.organization
@@ -145,7 +159,7 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
         }
     }
     LaunchedEffect(books) {
-        if (bookId == 0L && books.isNotEmpty()) bookId = books.first().id
+        if (contactId == null && bookId == 0L && books.isNotEmpty()) bookId = tabOrder(books).first().id
     }
 
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -179,8 +193,11 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
         saving = true
         scope.launch {
             try {
-                app.repository.save(bookId, data, contactId)
-                onDone()
+                val original = originalBookId
+                app.repository.save(original ?: bookId, data, contactId)
+                val moved = contactId != null && original != null && original != bookId
+                if (moved) app.repository.move(listOf(contactId!!), bookId)
+                onDone(moved)
             } catch (e: Exception) {
                 error = e.message ?: context.getString(R.string.error_unknown)
                 saving = false
@@ -188,133 +205,117 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(if (contactId == null) R.string.contact_new else R.string.contact_edit)) },
-                navigationIcon = {
-                    IconButton(onClick = onDone) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.cancel)) }
-                },
-                actions = {
-                    TextButton(onClick = ::save, enabled = loaded && !saving) { Text(stringResource(R.string.save)) }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
-        },
-    ) { padding ->
-        if (!loaded) {
-            Box(Modifier.padding(padding).fillMaxSize())
-            return@Scaffold
+    val book = books.firstOrNull { it.id == bookId }
+    val frame = frameColor()
+    if (!loaded || book == null) {
+        Box(Modifier.fillMaxSize().background(frame))
+        return
+    }
+    val hidden = !Visibility.effective(visibility, book.visibleToOtherApps)
+
+    Column(Modifier.fillMaxSize().background(frame).statusBarsPadding()) {
+        CompositionLocalProvider(LocalContentColor provides onFrameColor()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { onDone(false) }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cancel)) }
+                Text(
+                    stringResource(if (contactId == null) R.string.contact_new else R.string.contact_edit),
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                PrimaryButton(onClick = ::save, enabled = !saving) { Text(stringResource(R.string.save)) }
+            }
         }
-        Column(
-            Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-
-            // Photo
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                val bitmap = remember(photo) { photo?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } }
-                Box(
-                    Modifier.size(96.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).clickable {
-                        pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        BookTabs(
+            books,
+            selectedId = bookId,
+            subtitle = {
+                stringResource(
+                    when {
+                        originalBookId != null && it.id == originalBookId -> R.string.edit_tab_current
+                        originalBookId != null -> R.string.edit_tab_move
+                        it.visibleToOtherApps -> R.string.visible
+                        else -> R.string.hidden
                     },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (bitmap != null) {
-                        Image(bitmap.asImageBitmap(), contentDescription = stringResource(R.string.photo_change), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    } else {
-                        Icon(Icons.Filled.PhotoCamera, contentDescription = stringResource(R.string.photo_add), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                if (photo != null) {
-                    TextButton(onClick = { photo = null }) { Text(stringResource(R.string.photo_remove)) }
-                }
-            }
+                )
+            },
+            onSelect = { bookId = it.id },
+        )
+        // The page always has the color of its tab. A contact that differs from its book says so in words.
+        TabPage(
+            hidden = !book.visibleToOtherApps,
+            first = book.id == books.first().id,
+            last = book.id == books.last().id,
+            modifier = Modifier.weight(1f),
+        ) {
+            SystemBarIcons(top = frame, bottom = MaterialTheme.colorScheme.background)
+            Column(
+                Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Spacer(Modifier.height(8.dp))
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                if (hidden == book.visibleToOtherApps) VisibilityLabel(hidden, prefix = stringResource(R.string.contact_differs))
 
-            // Book (only for new contacts; existing ones are moved from the detail view)
-            if (contactId == null && books.size > 1) {
-                val current = books.firstOrNull { it.id == bookId }
-                SectionCard(stringResource(R.string.field_book)) {
-                    Box {
-                        Row(
-                            Modifier.fillMaxWidth().clickable { bookMenu = true }.padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(current?.name.orEmpty(), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                            Text(
-                                stringResource(if (current?.visibleToOtherApps == true) R.string.book_visible_short else R.string.book_hidden_short),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        DropdownMenu(expanded = bookMenu, onDismissRequest = { bookMenu = false }) {
-                            for (book in books) {
-                                DropdownMenuItem(text = { Text(book.name) }, onClick = { bookId = book.id; bookMenu = false })
-                            }
-                        }
-                    }
-                }
-            }
+                PhotoRow(photo, onPick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, onRemove = { photo = null })
 
-            SectionCard(stringResource(R.string.section_name)) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Field(given, { given = it }, stringResource(R.string.field_given), capitalize = true)
-                    Field(family, { family = it }, stringResource(R.string.field_family), capitalize = true)
-                    Field(organization, { organization = it }, stringResource(R.string.field_organization), capitalize = true)
-                }
-            }
+                Field(given, { given = it }, stringResource(R.string.field_given), capitalize = true)
+                Field(family, { family = it }, stringResource(R.string.field_family), capitalize = true)
+                Field(organization, { organization = it }, stringResource(R.string.field_organization), capitalize = true)
 
-            SectionCard(stringResource(R.string.section_phone)) {
+                Spacer(Modifier.height(8.dp))
                 for (phone in phones) {
                     ValueRow(phone, KeyboardType.Phone, listOf(ValueType.CELL, ValueType.HOME, ValueType.WORK, ValueType.OTHER), stringResource(R.string.field_number)) { phones.remove(phone) }
                 }
                 AddButton(stringResource(R.string.add_phone)) { phones.add(EditValue("", ValueType.CELL)) }
-            }
 
-            SectionCard(stringResource(R.string.section_email)) {
                 for (mail in emails) {
                     ValueRow(mail, KeyboardType.Email, listOf(ValueType.HOME, ValueType.WORK, ValueType.OTHER), stringResource(R.string.field_email)) { emails.remove(mail) }
                 }
                 AddButton(stringResource(R.string.add_email)) { emails.add(EditValue("", ValueType.HOME)) }
-            }
 
-            SectionCard(stringResource(R.string.section_address)) {
                 for (address in addresses) {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TypeMenu(address.type, listOf(ValueType.HOME, ValueType.WORK, ValueType.OTHER)) { address.type = it }
-                            Spacer(Modifier.weight(1f))
-                            IconButton(onClick = { addresses.remove(address) }) {
-                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        Field(address.street, { address.street = it }, stringResource(R.string.field_street), capitalize = true)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Field(address.postalCode, { address.postalCode = it }, stringResource(R.string.field_postal_code), modifier = Modifier.width(120.dp))
-                            Field(address.city, { address.city = it }, stringResource(R.string.field_city), capitalize = true, modifier = Modifier.weight(1f))
-                        }
-                        Field(address.country, { address.country = it }, stringResource(R.string.field_country), capitalize = true)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.section_address), style = MaterialTheme.typography.titleSmall)
+                        TypeMenu(address.type, listOf(ValueType.HOME, ValueType.WORK, ValueType.OTHER)) { address.type = it }
+                        Spacer(Modifier.weight(1f))
+                        RemoveButton { addresses.remove(address) }
                     }
+                    Field(address.street, { address.street = it }, stringResource(R.string.field_street), capitalize = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Field(address.postalCode, { address.postalCode = it }, stringResource(R.string.field_postal_code), modifier = Modifier.width(120.dp))
+                        Field(address.city, { address.city = it }, stringResource(R.string.field_city), capitalize = true, modifier = Modifier.weight(1f))
+                    }
+                    Field(address.country, { address.country = it }, stringResource(R.string.field_country), capitalize = true)
                 }
                 AddButton(stringResource(R.string.add_address)) { addresses.add(EditAddress(PostalAddress())) }
-            }
 
-            SectionCard(stringResource(R.string.section_more)) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Field(birthday, { birthday = it }, stringResource(R.string.field_birthday_input), keyboard = KeyboardType.Number)
-                    OutlinedTextField(
-                        value = note,
-                        onValueChange = { note = it },
-                        label = { Text(stringResource(R.string.field_note)) },
-                        minLines = 3,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                Field(birthday, { birthday = it }, stringResource(R.string.field_birthday_input), keyboard = KeyboardType.Number)
+                FormField(note, { note = it }, stringResource(R.string.field_note), singleLine = false, minLines = 3)
+                Spacer(Modifier.navigationBarsPadding().height(24.dp))
             }
-            Spacer(Modifier.height(32.dp))
         }
+    }
+}
+
+@Composable
+private fun PhotoRow(photo: ByteArray?, onPick: () -> Unit, onRemove: () -> Unit) {
+    val bitmap = remember(photo) { photo?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (bitmap != null) {
+                Image(bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else {
+                Icon(Icons.Outlined.PhotoCamera, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.width(4.dp))
+        TextButton(onClick = onPick) { Text(stringResource(if (photo == null) R.string.photo_add else R.string.photo_change)) }
+        if (photo != null) RemoveButton(stringResource(R.string.photo_remove), onRemove)
     }
 }
 
@@ -326,28 +327,35 @@ private fun Field(
     modifier: Modifier = Modifier.fillMaxWidth(),
     keyboard: KeyboardType = KeyboardType.Text,
     capitalize: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
-    OutlinedTextField(
+    FormField(
         value = value,
-        onValueChange = onChange,
-        label = { Text(label) },
-        singleLine = true,
+        onChange = onChange,
+        label = label,
+        modifier = modifier,
         keyboardOptions = KeyboardOptions(
             keyboardType = keyboard,
             capitalization = if (capitalize) KeyboardCapitalization.Words else KeyboardCapitalization.None,
         ),
-        modifier = modifier,
+        trailing = trailing,
     )
 }
 
 @Composable
 private fun ValueRow(item: EditValue, keyboard: KeyboardType, types: List<String>, label: String, onRemove: () -> Unit) {
-    Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Field(item.value, { item.value = it }, label, modifier = Modifier.weight(1f), keyboard = keyboard)
-        TypeMenu(item.type, types) { item.type = it }
-        IconButton(onClick = onRemove) {
-            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Field(item.value, { item.value = it }, label, keyboard = keyboard) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TypeMenu(item.type, types) { item.type = it }
+            RemoveButton(onClick = onRemove)
         }
+    }
+}
+
+@Composable
+private fun RemoveButton(description: String = stringResource(R.string.remove), onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(Icons.Outlined.Close, contentDescription = description, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -366,9 +374,9 @@ private fun TypeMenu(type: String, types: List<String>, onPick: (String) -> Unit
 
 @Composable
 private fun AddButton(label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.padding(horizontal = 8.dp)) {
-        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
+    TextButton(onClick = onClick, contentPadding = PaddingValues(horizontal = 4.dp), modifier = Modifier.heightIn(min = 48.dp)) {
+        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
         Text(label)
     }
 }
