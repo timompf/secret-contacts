@@ -6,7 +6,7 @@ Geprüft nach Design-Kritik, Design-Review (Heuristiken, Gestaltung nach `DESIGN
 
 | Schwere | Ansicht | Mangel | Lösung |
 |---|---|---|---|
-| Hoch | Bearbeiten | Schließen und Zurück verwarfen Änderungen ohne Nachfrage | Rückfrage, sobald etwas geändert ist |
+| Hoch | Bearbeiten | Schließen und Zurück verwarfen Änderungen ohne Nachfrage | Rückfrage, sobald etwas geändert ist. Während des Speicherns bleibt die Ansicht offen |
 | Hoch | Bearbeiten | Fehlermeldung stand oben im Formular, beim Speichern oft außerhalb des Bildes | Bleibt über dem Formular stehen |
 | Hoch | SIM-Auswahl, Import, Einrichtung | Screenreader erfuhr nicht, welche Möglichkeit gewählt ist (4.1.2) | Rolle und Zustand gesetzt |
 | Hoch | Einstellungen | Schalter „Name direkt in der Telefon-App“ ohne Namen (4.1.2) | Ganze Zeile ist der Schalter |

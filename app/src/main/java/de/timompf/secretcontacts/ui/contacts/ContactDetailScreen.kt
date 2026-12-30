@@ -1,7 +1,11 @@
 package de.timompf.secretcontacts.ui.contacts
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -145,7 +149,14 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
     }
     val hasPhone = remember(resumed) { Sims.hasPermission(context) }
     val sims = remember(resumed) { Sims.available(context) }
-    val phonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { }
+    val phonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        // After two refusals Android no longer asks. Then only the settings of the app help.
+        val blocked = result.values.any { !it } &&
+            (context as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.READ_PHONE_STATE) == false
+        if (blocked) {
+            runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) }
+        }
+    }
     val region = remember { app.prefs.region() }
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }

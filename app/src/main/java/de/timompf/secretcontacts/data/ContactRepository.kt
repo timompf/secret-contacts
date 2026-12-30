@@ -137,9 +137,12 @@ class ContactRepository(
         save(loaded.entity.bookId, loaded.data.copy(visibility = visibility), contactId)
     }
 
-    /** Refreshes all derived columns after an update of the app. */
+    /**
+     * Refreshes all derived columns after an update of the app. Every contact is read right before it is written, so
+     * that a change by the user or a sync running at the same time is not undone.
+     */
     suspend fun reindexAll() = withContext(Dispatchers.IO) {
-        for (entity in db.contacts().all()) indexer.store(entity)
+        for (id in db.contacts().ids()) db.runInTransaction { db.contacts().get(id)?.let { indexer.store(it) } }
         reconcileMirror()
     }
 

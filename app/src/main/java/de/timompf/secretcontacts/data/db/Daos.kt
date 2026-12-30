@@ -75,8 +75,8 @@ interface ContactDao {
     @Query("SELECT * FROM contacts WHERE bookId = :bookId AND state != 'DELETED'")
     fun allOfBook(bookId: Long): List<ContactEntity>
 
-    @Query("SELECT * FROM contacts")
-    fun all(): List<ContactEntity>
+    @Query("SELECT id FROM contacts")
+    fun ids(): List<Long>
 
     /** Contacts of local books have nothing to upload. */
     @Query("UPDATE contacts SET state = 'SYNCED' WHERE state IN ('NEW', 'DIRTY') AND bookId IN (SELECT id FROM books WHERE url LIKE 'local:%')")

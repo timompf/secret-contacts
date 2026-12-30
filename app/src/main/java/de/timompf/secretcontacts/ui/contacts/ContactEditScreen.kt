@@ -144,13 +144,22 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
     /** Everything the user can change here, to notice unsaved changes. */
     fun input(): List<Any?> = listOf(
         given, family, organization, birthday, note, photo,
-        phones.map { it.value to it.type },
-        emails.map { it.value to it.type },
-        addresses.map { listOf(it.street, it.postalCode, it.city, it.country, it.type) },
+        // Empty lines are not saved, so they are no change either.
+        phones.filter { it.value.isNotBlank() }.map { it.value to it.type },
+        emails.filter { it.value.isNotBlank() }.map { it.value to it.type },
+        addresses.map { listOf(it.street, it.postalCode, it.city, it.country) to it.type }.filter { (lines, _) -> lines.any(String::isNotBlank) },
     )
     var savedInput by remember { mutableStateOf(input()) }
     val changed = loaded && (input() != savedInput || (originalBookId != null && bookId != originalBookId))
-    BackHandler(enabled = changed) { confirmDiscard = true }
+    fun close() {
+        when {
+            // Leaving now would cut off the saving halfway.
+            saving -> Unit
+            changed -> confirmDiscard = true
+            else -> onDone(false)
+        }
+    }
+    BackHandler(enabled = changed || saving) { close() }
 
     LaunchedEffect(contactId) {
         if (contactId != null) {
@@ -238,7 +247,7 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
     Column(Modifier.fillMaxSize().background(frame).statusBarsPadding()) {
         CompositionLocalProvider(LocalContentColor provides onFrameColor()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { if (changed) confirmDiscard = true else onDone(false) }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cancel)) }
+                IconButton(onClick = ::close) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cancel)) }
                 Box(Modifier.weight(1f)) {
                     FixedSlotText {
                         Text(
