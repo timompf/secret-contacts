@@ -178,7 +178,11 @@ fun ContactListScreen(
         scope.launch {
             val loaded = app.repository.load(row.id)
             val number = loaded?.data?.phones?.firstOrNull()?.value
-            if (number != null) caller.call(number, loaded.entity.sim, bookById[row.bookId]?.defaultSim) else onOpen(row.id)
+            if (number != null) {
+                caller.call(number, loaded.numberSims[app.repository.matchKey(number)], loaded.entity.sim, bookById[row.bookId]?.defaultSim)
+            } else {
+                onOpen(row.id)
+            }
         }
     }
 

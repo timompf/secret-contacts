@@ -92,6 +92,12 @@
     <string name="sim_for_contact">SIM für diesen Kontakt</string>
     <string name="sim_choose">SIM auswählen</string>
     <string name="sim_needs_permission">Braucht Zugriff aufs Telefon</string>
+    <string name="sim_for_other_numbers">SIM für alle anderen Nummern</string>
+    <string name="sim_for_number">SIM für %1$s</string>
+    <string name="sim_like_contact">Wie beim Kontakt</string>
+    <string name="sim_number_uses">%1$s, über %2$s</string>
+    <string name="sim_number_missing">%1$s, SIM nicht gefunden</string>
+    <string name="sms_to">SMS an %1$s</string>
     <string name="sim_for_book">SIM für dieses Buch</string>
     <string name="sim_from_book">%1$s (vom Buch)</string>
     <string name="sim_ask">Jedes Mal fragen</string>

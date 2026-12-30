@@ -16,11 +16,13 @@ import de.timompf.secretcontacts.data.db.BookEntity
 import de.timompf.secretcontacts.data.db.ContactEntity
 import de.timompf.secretcontacts.data.db.ContactRow
 import de.timompf.secretcontacts.data.db.NumberOwner
+import de.timompf.secretcontacts.data.db.NumberSimEntity
 import de.timompf.secretcontacts.mirror.ContactsMirror
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -31,7 +33,8 @@ data class SyncStatus(val running: Boolean = false, val message: String? = null,
 
 data class SyncSummary(val uploaded: Int, val downloaded: Int, val deleted: Int, val conflicts: List<String>, val error: String?)
 
-data class LoadedContact(val entity: ContactEntity, val data: ContactData)
+/** [numberSims] holds the SIM of single numbers by their [ContactRepository.matchKey]. */
+data class LoadedContact(val entity: ContactEntity, val data: ContactData, val numberSims: Map<String, String>)
 
 /** Single entry point for everything that reads or changes contacts. */
 class ContactRepository(
@@ -151,12 +154,22 @@ class ContactRepository(
 
     suspend fun setContactSim(contactId: Long, sim: String?) = withContext(Dispatchers.IO) { db.contacts().setSim(contactId, sim) }
 
+    fun observeNumberSims(contactId: Long): Flow<Map<String, String>> = db.contacts().observeNumberSims(contactId).map(::simsByKey)
+
+    /** Sets the SIM for one number of a contact, or with null goes back to the one of the contact. */
+    suspend fun setNumberSim(contactId: Long, number: String, sim: String?) = withContext(Dispatchers.IO) {
+        val key = matchKey(number)
+        if (sim == null) db.contacts().clearNumberSim(contactId, key) else db.contacts().setNumberSim(NumberSimEntity(contactId, key, sim))
+    }
+
+    private fun simsByKey(entries: List<NumberSimEntity>): Map<String, String> = entries.associate { it.matchKey to it.sim }
+
     // --- Contacts ----------------------------------------------------------------------------
 
     suspend fun load(id: Long): LoadedContact? = withContext(Dispatchers.IO) {
         val entity = db.contacts().get(id) ?: return@withContext null
         val data = runCatching { VCardMapper.parse(entity.vcard) }.getOrNull() ?: return@withContext null
-        LoadedContact(entity, data)
+        LoadedContact(entity, data, simsByKey(db.contacts().numberSims(id)))
     }
 
     fun parse(entity: ContactEntity): ContactData? = runCatching { VCardMapper.parse(entity.vcard) }.getOrNull()
@@ -207,7 +220,8 @@ class ContactRepository(
             for (id in ids) {
                 val entity = db.contacts().get(id) ?: continue
                 if (entity.bookId == targetBookId) continue
-                indexer.store(entity.copy(id = 0, bookId = targetBookId, href = null, etag = null, state = SyncState.NEW.name))
+                val moved = indexer.store(entity.copy(id = 0, bookId = targetBookId, href = null, etag = null, state = SyncState.NEW.name))
+                db.contacts().copyNumberSims(from = id, to = moved)
                 deleteRow(id)
             }
         }

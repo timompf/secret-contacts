@@ -134,7 +134,7 @@ fun CallLogScreen(app: App, onOpenContact: (Long) -> Unit, onCreateContact: (Str
                             hidden = book != null && owner != null && !Visibility.effective(owner.visibility, book.visibleToOtherApps),
                             prettyNumber = PhoneNumbers.pretty(entry.number, region),
                             simLabel = if (sims.size > 1) sims.firstOrNull { it.id == entry.simId }?.label else null,
-                            onCall = { force -> caller.call(entry.number, owner?.sim, book?.defaultSim, forcePicker = force) },
+                            onCall = { force -> caller.call(entry.number, owner?.numberSim, owner?.sim, book?.defaultSim, forcePicker = force) },
                             onOpenContact = owner?.let { { onOpenContact(it.contactId) } },
                             onCreateContact = { onCreateContact(entry.number) },
                         )

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Message
 import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.Cake
@@ -150,6 +151,8 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
     var confirmDelete by remember { mutableStateOf(false) }
     var chooseTarget by remember { mutableStateOf(false) }
     var chooseSim by remember { mutableStateOf(false) }
+    var chooseNumberSim by remember { mutableStateOf<String?>(null) }
+    val numberSims by remember(id) { app.repository.observeNumberSims(id) }.collectAsStateWithLifecycle(initialValue = emptyMap())
     var confirmVisible by remember { mutableStateOf<VisibilityChoice?>(null) }
     var waitingForPermission by remember { mutableStateOf<VisibilityChoice?>(null) }
     val contactsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -164,6 +167,10 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
         return
     }
     val hidden = !Visibility.effective(data.visibility, book.visibleToOtherApps)
+    fun simOf(number: String) = numberSims[app.repository.matchKey(number)]
+    fun call(number: String, forcePicker: Boolean = false) = caller.call(number, simOf(number), current.sim, book.defaultSim, forcePicker)
+    // With a single number the SIM of the contact is all it takes, unless a choice from before is still in effect.
+    val simPerNumber = sims.size > 1 && (data.phones.size > 1 || data.phones.any { simOf(it.value) != null })
 
     World(hidden) {
         val scheme = MaterialTheme.colorScheme
@@ -222,7 +229,7 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
                             Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 if (firstNumber != null) {
                                     ActionTile(Icons.Outlined.Call, stringResource(R.string.call), main = true, modifier = Modifier.weight(1f)) {
-                                        caller.call(firstNumber, current.sim, book.defaultSim)
+                                        call(firstNumber)
                                     }
                                     ActionTile(Icons.AutoMirrored.Outlined.Message, stringResource(R.string.sms), main = false, modifier = Modifier.weight(1f)) {
                                         Dialer.sms(context, firstNumber)
@@ -237,34 +244,53 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
                         }
 
                         for (phone in data.phones) {
+                            val pretty = PhoneNumbers.pretty(phone.value, region)
+                            val ownSim = simOf(phone.value).takeIf { simPerNumber }
+                            val type = typeLabel(phone.type)
                             LineRow(
                                 icon = when (phone.type) {
                                     ValueType.WORK -> Icons.Outlined.WorkOutline
                                     ValueType.HOME -> Icons.Outlined.Home
                                     else -> Icons.Outlined.Call
                                 },
-                                title = PhoneNumbers.pretty(phone.value, region),
-                                subtitle = typeLabel(phone.type),
+                                title = pretty,
+                                subtitle = if (ownSim == null) {
+                                    type
+                                } else {
+                                    sims.firstOrNull { it.id == ownSim }?.let { stringResource(R.string.sim_number_uses, type, it.label) }
+                                        ?: stringResource(R.string.sim_number_missing, type)
+                                },
                                 modifier = Modifier.combinedClickable(
-                                    onClick = { caller.call(phone.value, current.sim, book.defaultSim) },
-                                    onLongClick = { caller.call(phone.value, current.sim, book.defaultSim, forcePicker = true) },
+                                    onClick = { call(phone.value) },
+                                    onLongClick = { call(phone.value, forcePicker = true) },
                                 ),
                             ) {
-                                IconButton(onClick = { Dialer.sms(context, phone.value) }) {
-                                    Icon(Icons.AutoMirrored.Outlined.Message, contentDescription = stringResource(R.string.sms))
+                                Row {
+                                    if (simPerNumber) {
+                                        IconButton(onClick = { chooseNumberSim = phone.value }) {
+                                            Icon(
+                                                if (ownSim == null) Icons.Outlined.SimCard else Icons.Filled.SimCard,
+                                                contentDescription = stringResource(R.string.sim_for_number, pretty),
+                                            )
+                                        }
+                                    }
+                                    IconButton(onClick = { Dialer.sms(context, phone.value) }) {
+                                        Icon(Icons.AutoMirrored.Outlined.Message, contentDescription = stringResource(R.string.sms_to, pretty))
+                                    }
                                 }
                             }
                         }
                         if (data.phones.isNotEmpty() && sims.size > 1) {
                             // The same rule as for the call itself, so that the line never promises another SIM.
-                            val chosen = SimResolver.resolve(current.sim, book.defaultSim, sims.map { it.id })
+                            val chosen = SimResolver.resolve(null, current.sim, book.defaultSim, sims.map { it.id })
                             val label = sims.firstOrNull { it.id == chosen }?.label
                             val simLabel = when {
                                 label == null -> stringResource(R.string.sim_ask)
                                 chosen == current.sim -> label
                                 else -> stringResource(R.string.sim_from_book, label)
                             }
-                            LineRow(Icons.Outlined.SimCard, simLabel, stringResource(R.string.sim_for_contact), Modifier.clickable { chooseSim = true }) {
+                            val simScope = if (simPerNumber && data.phones.any { simOf(it.value) != null }) R.string.sim_for_other_numbers else R.string.sim_for_contact
+                            LineRow(Icons.Outlined.SimCard, simLabel, stringResource(simScope), Modifier.clickable { chooseSim = true }) {
                                 Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = scheme.onSurfaceVariant)
                             }
                         } else if (data.phones.isNotEmpty() && !hasPhone && Sims.hasSeveralSlots(context)) {
@@ -367,6 +393,18 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
             onPick = { sim ->
                 chooseSim = false
                 scope.launch { app.repository.setContactSim(id, sim) }
+            },
+        )
+    }
+    chooseNumberSim?.let { number ->
+        SimChoiceDialog(
+            title = stringResource(R.string.sim_for_number, PhoneNumbers.pretty(number, region)),
+            noneLabel = stringResource(R.string.sim_like_contact),
+            selected = simOf(number),
+            onDismiss = { chooseNumberSim = null },
+            onPick = { sim ->
+                chooseNumberSim = null
+                scope.launch { app.repository.setNumberSim(id, number, sim) }
             },
         )
     }
@@ -478,7 +516,7 @@ fun SimChoiceDialog(title: String, noneLabel: String, selected: String?, onDismi
                     ListItem(
                         headlineContent = { Text(label) },
                         leadingContent = {
-                            RadioButton(selected = selected == id || (id == null && sims.none { it.id == selected }), onClick = null)
+                            RadioButton(selected = selected == id, onClick = null)
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.fillMaxWidth().clickable { onPick(id) },

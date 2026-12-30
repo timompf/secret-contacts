@@ -71,6 +71,17 @@ data class PhoneEntity(
     val type: String,
 )
 
+/**
+ * SIM for a single number of a contact. Kept apart from [PhoneEntity], whose rows are written anew with every
+ * change of the contact.
+ */
+@Entity(
+    tableName = "number_sims",
+    primaryKeys = ["contactId", "matchKey"],
+    foreignKeys = [ForeignKey(entity = ContactEntity::class, parentColumns = ["id"], childColumns = ["contactId"], onDelete = ForeignKey.CASCADE)],
+)
+data class NumberSimEntity(val contactId: Long, val matchKey: String, val sim: String)
+
 /** Row of the contact list. */
 data class ContactRow(
     val id: Long,
@@ -92,6 +103,8 @@ data class NumberOwner(
     val bookId: Long,
     val sim: String?,
     val visibility: String?,
+    /** SIM of this number, which wins over the one of the contact. */
+    val numberSim: String?,
 )
 
 data class MirrorRow(

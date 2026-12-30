@@ -43,6 +43,8 @@ Diese Punkte lassen sich nur auf dem Handy prüfen. Bitte einmal durchgehen und 
 
 - [ ] Im Kontakt direkt unter den Nummern auf „SIM für diesen Kontakt“ tippen und eine SIM wählen: Der nächste Anruf nutzt sie ohne Nachfrage, auch aus Liste und Anrufverlauf.
 
+- [ ] Kontakt mit zwei Nummern: Über das SIM-Symbol jeder Nummer eine andere SIM geben. Anrufe aus Kontakt und Anrufverlauf nutzen die passende.
+
 ## Favoriten
 
 - [ ] Stern im Kontakt antippen: Der Kontakt steht oben in seinem Buch und bleibt es nach dem Abgleich.
