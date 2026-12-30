@@ -261,6 +261,8 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
                                         ?: stringResource(R.string.sim_number_missing, type)
                                 },
                                 modifier = Modifier.combinedClickable(
+                                    onClickLabel = stringResource(R.string.call),
+                                    onLongClickLabel = stringResource(R.string.call_choose_sim).takeIf { sims.size > 1 },
                                     onClick = { call(phone.value) },
                                     onLongClick = { call(phone.value, forcePicker = true) },
                                 ),
@@ -510,7 +512,7 @@ fun SimChoiceDialog(title: String, noneLabel: String, selected: String?, onDismi
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column {
+            Column(Modifier.selectableGroup()) {
                 val options = listOf<Pair<String?, String>>(null to noneLabel) + sims.map { it.id to it.label }
                 for ((id, label) in options) {
                     ListItem(
@@ -519,7 +521,7 @@ fun SimChoiceDialog(title: String, noneLabel: String, selected: String?, onDismi
                             RadioButton(selected = selected == id, onClick = null)
                         },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.fillMaxWidth().clickable { onPick(id) },
+                        modifier = Modifier.fillMaxWidth().selectable(selected == id, role = Role.RadioButton) { onPick(id) },
                     )
                 }
                 if (sims.isEmpty()) {

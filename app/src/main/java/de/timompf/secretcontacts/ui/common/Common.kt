@@ -47,8 +47,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
@@ -93,11 +95,26 @@ fun Avatar(name: String, size: Dp = 42.dp, modifier: Modifier = Modifier) {
         modifier = modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surface).clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
+        FixedSlotText {
+            Text(
+                text = initials(name),
+                fontSize = (size.value * 0.36f).sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+/** Says what went wrong. Screen readers read it out as soon as it appears. */
+@Composable
+fun ErrorText(error: String?, modifier: Modifier = Modifier) {
+    if (error != null) {
         Text(
-            text = initials(name),
-            fontSize = (size.value * 0.36f).sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
+            error,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
 }
@@ -113,7 +130,8 @@ fun VisibilityLabel(hidden: Boolean, modifier: Modifier = Modifier, prefix: Stri
             if (prefix == null) word else "$prefix · $word",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
+            // With a large font the word at the end must not be cut off.
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }

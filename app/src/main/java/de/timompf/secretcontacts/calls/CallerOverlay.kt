@@ -52,7 +52,7 @@ object CallerOverlay {
         }
         box.addView(TextView(context).apply {
             text = context.getString(R.string.overlay_label, bookName)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(if (night) 0xFF9DB5B0.toInt() else 0xFFA6C2BD.toInt())
         })
         box.addView(TextView(context).apply {
@@ -64,7 +64,7 @@ object CallerOverlay {
         })
         box.addView(TextView(context).apply {
             text = context.getString(R.string.overlay_hint)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(if (night) 0xFF9DB5B0.toInt() else 0xFFA6C2BD.toInt())
         })
         box.setOnClickListener { hide(context) }

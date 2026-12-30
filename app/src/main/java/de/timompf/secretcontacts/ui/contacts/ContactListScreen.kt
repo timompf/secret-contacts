@@ -96,6 +96,8 @@ import de.timompf.secretcontacts.data.db.ContactRow
 import de.timompf.secretcontacts.ui.common.Avatar
 import de.timompf.secretcontacts.ui.common.BookTabs
 import de.timompf.secretcontacts.ui.common.EmptyState
+import de.timompf.secretcontacts.ui.common.ErrorText
+import de.timompf.secretcontacts.ui.common.FixedSlotText
 import de.timompf.secretcontacts.ui.common.TabPage
 import de.timompf.secretcontacts.ui.common.VisibilityIcon
 import de.timompf.secretcontacts.ui.common.VisibilityLabel
@@ -195,7 +197,11 @@ fun ContactListScreen(
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (selection.isNotEmpty()) {
                     IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cancel)) }
-                    Text(stringResource(R.string.selected_count, selection.size), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Box(Modifier.weight(1f)) {
+                        FixedSlotText {
+                            Text(stringResource(R.string.selected_count, selection.size), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                     val allFavorites = rows.none { it.id in selection && !it.favorite }
                     IconButton(onClick = {
                         val ids = selection
@@ -225,6 +231,7 @@ fun ContactListScreen(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(label)) },
                                     leadingIcon = { RadioButton(selected = sortMode == mode, onClick = null) },
+                                    modifier = Modifier.semantics { selected = sortMode == mode },
                                     onClick = {
                                         sortMode = mode
                                         app.prefs.sortMode = mode
@@ -251,12 +258,7 @@ fun ContactListScreen(
 
         if (status.failed && status.message != null) {
             WorldCard(hidden = false, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                Text(
-                    status.message.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
+                ErrorText(status.message, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
             }
         }
 
@@ -492,7 +494,7 @@ private fun ContactListItem(
         Modifier
             .fillMaxWidth()
             .background(if (selected) scheme.secondaryContainer else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(onLongClickLabel = stringResource(R.string.select), onClick = onClick, onLongClick = onLongClick)
             .semantics { this.selected = selected }
             .heightIn(min = 60.dp)
             .padding(end = 8.dp),

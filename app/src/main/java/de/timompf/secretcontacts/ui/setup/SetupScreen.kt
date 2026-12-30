@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -48,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,6 +59,7 @@ import de.timompf.secretcontacts.App
 import de.timompf.secretcontacts.R
 import de.timompf.secretcontacts.core.dav.RemoteBook
 import de.timompf.secretcontacts.data.Account
+import de.timompf.secretcontacts.ui.common.ErrorText
 import de.timompf.secretcontacts.ui.common.FormField
 import de.timompf.secretcontacts.ui.common.PrimaryButton
 import de.timompf.secretcontacts.ui.common.SectionCard
@@ -201,8 +204,8 @@ fun SetupScreen(app: App, reselect: Boolean, allowLocal: Boolean, onBack: (() ->
                         SectionCard(title = null) {
                             for (book in found) {
                                 Row(
-                                    Modifier.fillMaxWidth().clickable {
-                                        selected = if (book.url in selected) selected - book.url else selected + book.url
+                                    Modifier.fillMaxWidth().toggleable(book.url in selected, role = Role.Checkbox) { on ->
+                                        selected = if (on) selected + book.url else selected - book.url
                                     }.padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -255,13 +258,6 @@ fun SetupScreen(app: App, reselect: Boolean, allowLocal: Boolean, onBack: (() ->
             }
             Spacer(Modifier.height(24.dp))
         }
-    }
-}
-
-@Composable
-private fun ErrorText(error: String?) {
-    if (error != null) {
-        Text(error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
 }
 

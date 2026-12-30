@@ -13,11 +13,18 @@
     <string name="edit">Bearbeiten</string>
     <string name="more">Mehr</string>
     <string name="move">Verschieben</string>
-    <string name="remove">Entfernen</string>
+    <string name="remove_what">%1$s entfernen</string>
+    <string name="type_is">Art: %1$s</string>
     <string name="allow">Erlauben</string>
+    <string name="allow_what">Erlauben: %1$s</string>
+    <string name="select">Auswählen</string>
+    <string name="discard_title">Änderungen verwerfen?</string>
+    <string name="discard_text">Was du an diesem Kontakt geändert hast, geht verloren.</string>
+    <string name="discard">Verwerfen</string>
+    <string name="discard_keep">Weiter bearbeiten</string>
     <string name="call">Anrufen</string>
     <string name="sms">SMS</string>
-    <string name="call_back">Zurückrufen</string>
+    <string name="contact_create_for">Kontakt für %1$s anlegen</string>
     <string name="call_choose_sim">Mit anderer SIM anrufen</string>
     <string name="hidden">Versteckt</string>
     <string name="today">Heute</string>
@@ -99,7 +106,7 @@
     <string name="sim_number_missing">%1$s, SIM nicht gefunden</string>
     <string name="sms_to">SMS an %1$s</string>
     <string name="sim_for_book">SIM für dieses Buch</string>
-    <string name="sim_from_book">%1$s (vom Buch)</string>
+    <string name="sim_from_book">%1$s, vom Buch</string>
     <string name="sim_ask">Jedes Mal fragen</string>
     <string name="sim_like_book">Wie im Buch eingestellt</string>
     <string name="sim_none_found">Es wurden keine SIM-Karten gefunden. Erlaube den Zugriff aufs Telefon in den Einstellungen.</string>
@@ -120,7 +127,11 @@
     <string name="conflict_title">Änderungen vom Server übernommen</string>
     <string name="conflict_text">Diese Kontakte wurden gleichzeitig auf dem Server geändert. Die Version des Servers gilt: %1$s</string>
     <string name="conflict_dismiss">Antippen zum Ausblenden.</string>
-    <string name="book_count">%1$d Kontakte</string>
+    <plurals name="book_count">
+        <item quantity="one">%1$d Kontakt</item>
+        <item quantity="other">%1$d Kontakte</item>
+    </plurals>
+    <string name="sim_of_book">SIM: %1$s</string>
     <string name="book_visible_on">Steht im Android-Kontaktspeicher. Apps mit Kontakte-Berechtigung sehen dieses Buch.</string>
     <string name="book_visible_off">Nur in dieser App. Andere Apps sehen dieses Buch nicht.</string>
     <string name="visible_confirm_title">„%1$s“ sichtbar machen?</string>
@@ -149,20 +160,26 @@
     <string name="import_sub">Aus einer .vcf-Datei, zum Beispiel aus Google Kontakte</string>
     <string name="import_intro">Importiere Kontakte aus einer .vcf-Datei in eines deiner Bücher. Beim nächsten Abgleich gehen sie an den Server.</string>
     <string name="import_steps_title">Umzug von Google</string>
-    <string name="import_steps">1. Öffne Google Kontakte, wähle „Reparieren und verwalten“ und dann „In Datei exportieren“.
-2. Wähle hier das Zielbuch und die exportierte Datei.
-3. Prüfe, ob alles in der App und auf dem Server angekommen ist.
-4. Schalte erst danach die Kontakte-Synchronisierung deines Google-Kontos ab.</string>
+    <string name="import_steps">1. Öffne Google Kontakte, wähle „Reparieren und verwalten“ und dann „In Datei exportieren“.\n2. Wähle hier das Zielbuch und die exportierte Datei.\n3. Prüfe, ob alles in der App und auf dem Server angekommen ist.\n4. Schalte erst danach die Kontakte-Synchronisierung deines Google-Kontos ab.</string>
     <string name="import_target">Zielbuch</string>
     <string name="import_pick">Datei auswählen</string>
     <string name="import_pick_other">Andere Datei auswählen</string>
     <string name="import_read_error">Die Datei konnte nicht gelesen werden.</string>
     <string name="import_found">In der Datei gefunden</string>
-    <string name="import_new">%1$d neue Kontakte</string>
+    <plurals name="import_new">
+        <item quantity="one">%1$d neuer Kontakt</item>
+        <item quantity="other">%1$d neue Kontakte</item>
+    </plurals>
     <string name="import_duplicates">%1$d schon vorhanden, werden übersprungen</string>
     <string name="import_failed">%1$d Einträge nicht lesbar</string>
-    <string name="import_start">%1$d Kontakte importieren</string>
-    <string name="import_done">%1$d Kontakte wurden importiert.</string>
+    <plurals name="import_start">
+        <item quantity="one">%1$d Kontakt importieren</item>
+        <item quantity="other">%1$d Kontakte importieren</item>
+    </plurals>
+    <plurals name="import_done">
+        <item quantity="one">%1$d Kontakt wurde importiert.</item>
+        <item quantity="other">%1$d Kontakte wurden importiert.</item>
+    </plurals>
     <string name="setup_local">Ohne Server nutzen</string>
     <string name="setup_local_hint">Kein Baïkal? Die App funktioniert auch allein. Die Kontakte liegen dann nur auf diesem Gerät, ein Server lässt sich später verbinden.</string>
     <string name="local_book_default">Kontakte</string>
