@@ -22,6 +22,19 @@ object Visibility {
         HIDDEN -> false
         else -> bookVisible
     }
+
+    /**
+     * Override for a contact made of several [members], each with its own override and the visibility of its book. The
+     * first one names the book the result goes to. When one of them was hidden, the result is hidden as well.
+     */
+    fun merged(members: List<Pair<String?, Boolean>>): String? {
+        val (kept, bookVisible) = members.first()
+        return when {
+            members.all { (own, book) -> effective(own, book) } -> kept
+            bookVisible || members.any { (own, _) -> own == HIDDEN } -> HIDDEN
+            else -> null
+        }
+    }
 }
 
 data class LabeledValue(val value: String, val type: String = ValueType.OTHER)

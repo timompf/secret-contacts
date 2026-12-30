@@ -37,7 +37,7 @@ class App : Application() {
         db = AppDatabase.create(this)
         prefs = Prefs(this)
         mirror = ContactsMirror(this, db)
-        repository = ContactRepository(db, Credentials(this), prefs, mirror) { SyncScheduler.syncSoon(this) }
+        repository = ContactRepository(db, Credentials(this), prefs, mirror, scope) { SyncScheduler.syncSoon(this) }
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.channel_sync), NotificationManager.IMPORTANCE_DEFAULT),
         )

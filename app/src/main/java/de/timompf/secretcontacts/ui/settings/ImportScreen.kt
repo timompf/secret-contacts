@@ -61,13 +61,15 @@ private const val MAX_IMPORT_BYTES = 50 * 1024 * 1024
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ImportScreen(app: App, onBack: () -> Unit) {
+fun ImportScreen(app: App, onDuplicates: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val books by app.repository.books.collectAsStateWithLifecycle(initialValue = emptyList())
     var bookId by remember { mutableStateOf(0L) }
     var text by remember { mutableStateOf<String?>(null) }
     var plan by remember { mutableStateOf<ImportPlan?>(null) }
+    /** New contacts that resemble one in any book. They are imported all the same. */
+    var similar by remember { mutableStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -79,6 +81,8 @@ fun ImportScreen(app: App, onBack: () -> Unit) {
     LaunchedEffect(text, bookId) {
         val content = text
         plan = if (content != null && bookId != 0L) app.repository.planImport(bookId, content) else null
+        // After the import the text is gone, but the number still decides about the way to the duplicates.
+        plan?.let { similar = app.repository.similarCount(it.toCreate) }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -96,6 +100,7 @@ fun ImportScreen(app: App, onBack: () -> Unit) {
                 }.getOrNull()
             }
             if (content == null) error = context.getString(R.string.import_read_error) else text = content
+            similar = 0
             busy = false
         }
     }
@@ -156,11 +161,18 @@ fun ImportScreen(app: App, onBack: () -> Unit) {
                 )
             }
 
+            if (message != null && similar > 0) {
+                OutlinedButton(onClick = onDuplicates, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_show_duplicates)) }
+            }
+
             plan?.let { p ->
                 SectionCard(stringResource(R.string.import_found)) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(pluralStringResource(R.plurals.import_new, p.toCreate.size, p.toCreate.size), style = MaterialTheme.typography.bodyLarge)
                         Text(stringResource(R.string.import_duplicates, p.skippedDuplicates), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (similar > 0) {
+                            Text(pluralStringResource(R.plurals.import_similar, similar, similar), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         if (p.failed > 0) {
                             Text(stringResource(R.string.import_failed, p.failed), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                         }

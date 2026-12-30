@@ -3,31 +3,47 @@ package de.timompf.secretcontacts.data
 import de.timompf.secretcontacts.core.dav.DavClient
 import de.timompf.secretcontacts.core.dav.DavException
 import de.timompf.secretcontacts.core.dav.RemoteBook
+import de.timompf.secretcontacts.core.duplicates.ContactMerger
+import de.timompf.secretcontacts.core.duplicates.DuplicateFinder
+import de.timompf.secretcontacts.core.duplicates.DuplicateGroup
+import de.timompf.secretcontacts.core.duplicates.DuplicateKeys
+import de.timompf.secretcontacts.core.duplicates.DuplicateReason
 import de.timompf.secretcontacts.core.importer.ImportPlan
 import de.timompf.secretcontacts.core.importer.VcfImporter
 import de.timompf.secretcontacts.core.model.ContactData
+import de.timompf.secretcontacts.core.model.Visibility
 import de.timompf.secretcontacts.core.phone.PhoneNumbers
 import de.timompf.secretcontacts.core.sync.StoredBook
 import de.timompf.secretcontacts.core.sync.SyncEngine
 import de.timompf.secretcontacts.core.sync.SyncState
+import de.timompf.secretcontacts.core.vcard.ParsedCard
 import de.timompf.secretcontacts.core.vcard.VCardMapper
 import de.timompf.secretcontacts.data.db.AppDatabase
 import de.timompf.secretcontacts.data.db.BookEntity
 import de.timompf.secretcontacts.data.db.ContactEntity
 import de.timompf.secretcontacts.data.db.ContactRow
+import de.timompf.secretcontacts.data.db.ContactVersion
 import de.timompf.secretcontacts.data.db.NumberOwner
 import de.timompf.secretcontacts.data.db.NumberSimEntity
 import de.timompf.secretcontacts.mirror.ContactsMirror
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 data class SyncStatus(val running: Boolean = false, val message: String? = null, val failed: Boolean = false)
 
@@ -42,6 +58,7 @@ class ContactRepository(
     private val credentials: Credentials,
     private val prefs: Prefs,
     private val mirror: ContactsMirror,
+    scope: CoroutineScope,
     private val onLocalChange: () -> Unit,
 ) {
     private val http = OkHttpClient()
@@ -257,6 +274,114 @@ class ContactRepository(
     fun book(id: Long): BookEntity? = db.books().get(id)
 
     fun matchKey(number: String): String = PhoneNumbers.matchKey(number, prefs.region())
+
+    // --- Duplicates --------------------------------------------------------------------------
+
+    private val dismissedDuplicates = MutableStateFlow(prefs.dismissedDuplicates)
+    /** Reading all vCards takes a while, so only contacts that changed are read again. */
+    private val duplicateKeys = ConcurrentHashMap<Long, Pair<String, DuplicateKeys?>>()
+
+    val hasDismissedDuplicates: Flow<Boolean> = dismissedDuplicates.map { it.isNotEmpty() }
+
+    /** Contacts that may exist more than once, in all books. Compared once for all views, and only while one of them is open. */
+    val duplicates: Flow<List<DuplicateGroup>> = combine(db.contacts().observeVersions().distinctUntilChanged(), dismissedDuplicates) { versions, dismissed ->
+        DuplicateFinder.groups(keysOf(versions), dismissed)
+    }.distinctUntilChanged().flowOn(Dispatchers.IO)
+        .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000, replayExpirationMillis = 0), replay = 1)
+
+    private fun keysOf(versions: List<ContactVersion>): List<DuplicateKeys> {
+        val region = prefs.region()
+        duplicateKeys.keys.retainAll(versions.mapTo(HashSet()) { it.id })
+        return versions.mapNotNull { (id, hash) ->
+            // Numbers are read differently in another country.
+            val version = "$region:$hash"
+            val cached = duplicateKeys[id]?.takeIf { it.first == version }
+                ?: (version to db.contacts().get(id)?.let(::parse)?.let { DuplicateFinder.keys(id, it, region) }).also { duplicateKeys[id] = it }
+            cached.second
+        }
+    }
+
+    /** The contacts of the group [contactId] is in, or an empty list. */
+    suspend fun duplicateGroup(contactId: Long): List<LoadedContact> = withContext(Dispatchers.IO) {
+        DuplicateFinder.groups(keysOf(db.contacts().versions()), dismissedDuplicates.value)
+            .firstOrNull { contactId in it.ids }?.ids.orEmpty().mapNotNull { load(it) }
+    }
+
+    /** Contacts that may be the same as [data], which is not saved yet. */
+    suspend fun duplicatesOf(data: ContactData): List<LoadedContact> = withContext(Dispatchers.IO) {
+        val candidate = DuplicateFinder.keys(0, data, prefs.region())
+        DuplicateFinder.matches(candidate, keysOf(db.contacts().versions())).mapNotNull { load(it.id) }
+    }
+
+    /** How many of [cards] resemble a contact that is already in any of the books. */
+    suspend fun similarCount(cards: List<ParsedCard>): Int = withContext(Dispatchers.IO) {
+        val region = prefs.region()
+        val new = cards.mapIndexed { i, card -> DuplicateFinder.keys(-1L - i, card.data, region) }
+        DuplicateFinder.groups(keysOf(db.contacts().versions()) + new, emptySet())
+            .filter { group -> (group.certain || DuplicateReason.NAME in group.reasons) && group.ids.any { it > 0 } }
+            .sumOf { group -> group.ids.count { it < 0 } }
+    }
+
+    /** Result of merging [contacts]. The first one is kept: it names the book, and its values win. */
+    fun mergedData(contacts: List<LoadedContact>, nameFrom: Int, bookVisible: (Long) -> Boolean): ContactData =
+        ContactMerger.merge(contacts.map { it.data }, nameFrom, prefs.region())
+            .copy(visibility = Visibility.merged(contacts.map { it.data.visibility to bookVisible(it.entity.bookId) }))
+
+    /**
+     * Replaces [contacts] by one new contact in the book of the first one and returns its id. Returns null and changes
+     * nothing when one of them is no longer what the user has seen.
+     *
+     * The result is a new contact on purpose. If the kept one were changed instead, a newer version on the server would
+     * win at the next sync, while the others with their numbers would already be deleted.
+     */
+    suspend fun mergeContacts(contacts: List<LoadedContact>, nameFrom: Int): Long? = withContext(Dispatchers.IO) {
+        var merged: Long? = null
+        db.runInTransaction {
+            val unchanged = contacts.all { (seen) ->
+                val now = db.contacts().get(seen.id)
+                now != null && now.state != SyncState.DELETED.name && now.contentHash == seen.contentHash && now.bookId == seen.bookId
+            }
+            if (!unchanged) return@runInTransaction
+            val data = mergedData(contacts, nameFrom) { db.books().get(it)?.visibleToOtherApps == true }.copy(uid = UUID.randomUUID().toString())
+            val kept = contacts.first().entity
+            val current = contacts.map { it to (db.contacts().get(it.entity.id)?.sim) }
+            val sim = current.firstNotNullOfOrNull { it.second }
+            val id = indexer.store(
+                kept.copy(
+                    id = 0, uid = data.uid, href = null, etag = null, state = SyncState.NEW.name, sim = sim,
+                    vcard = VCardMapper.merge(data, kept.vcard, contacts.drop(1).map { it.entity.vcard }),
+                ),
+            )
+            val sims = LinkedHashMap<String, String>()
+            val seenNumbers = HashSet<String>()
+            for ((contact, contactSim) in current) {
+                val own = simsByKey(db.contacts().numberSims(contact.entity.id))
+                for (key in contact.data.phones.map { matchKey(it.value) }) {
+                    // A number that was called with another SIM than the merged contact keeps it.
+                    val numberSim = own[key] ?: contactSim?.takeIf { it != sim && key !in seenNumbers }
+                    if (numberSim != null) sims.putIfAbsent(key, numberSim)
+                    seenNumbers += key
+                }
+            }
+            for ((key, numberSim) in sims) db.contacts().setNumberSim(NumberSimEntity(id, key, numberSim))
+            contacts.forEach { deleteRow(it.entity.id) }
+            merged = id
+        }
+        if (merged != null) afterLocalChange()
+        merged
+    }
+
+    /** Remembers that the contacts with these [uids] are different people. */
+    fun dismissDuplicates(uids: List<String>) {
+        val pairs = uids.flatMapIndexed { i, a -> uids.drop(i + 1).map { b -> DuplicateFinder.pairKey(a, b) } }
+        dismissedDuplicates.update { it + pairs }
+        prefs.dismissedDuplicates = dismissedDuplicates.value
+    }
+
+    fun restoreDismissedDuplicates() {
+        dismissedDuplicates.value = emptySet()
+        prefs.dismissedDuplicates = emptySet()
+    }
 
     // --- Import ------------------------------------------------------------------------------
 

@@ -75,6 +75,12 @@ interface ContactDao {
     @Query("SELECT * FROM contacts WHERE bookId = :bookId AND state != 'DELETED'")
     fun allOfBook(bookId: Long): List<ContactEntity>
 
+    @Query("SELECT id, contentHash FROM contacts WHERE state != 'DELETED' ORDER BY sortKey, id")
+    fun observeVersions(): Flow<List<ContactVersion>>
+
+    @Query("SELECT id, contentHash FROM contacts WHERE state != 'DELETED' ORDER BY sortKey, id")
+    fun versions(): List<ContactVersion>
+
     @Query("SELECT id FROM contacts")
     fun ids(): List<Long>
 

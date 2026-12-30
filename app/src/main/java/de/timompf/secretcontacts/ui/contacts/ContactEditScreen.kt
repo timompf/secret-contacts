@@ -75,6 +75,7 @@ import de.timompf.secretcontacts.core.model.LabeledValue
 import de.timompf.secretcontacts.core.model.PostalAddress
 import de.timompf.secretcontacts.core.model.ValueType
 import de.timompf.secretcontacts.core.model.Visibility
+import de.timompf.secretcontacts.data.LoadedContact
 import de.timompf.secretcontacts.ui.common.BookTabs
 import de.timompf.secretcontacts.ui.common.ErrorText
 import de.timompf.secretcontacts.ui.common.FixedSlotText
@@ -82,6 +83,7 @@ import de.timompf.secretcontacts.ui.common.FormField
 import de.timompf.secretcontacts.ui.common.PrimaryButton
 import de.timompf.secretcontacts.ui.common.TabPage
 import de.timompf.secretcontacts.ui.common.VisibilityLabel
+import de.timompf.secretcontacts.ui.common.largeFont
 import de.timompf.secretcontacts.ui.common.tabOrder
 import de.timompf.secretcontacts.ui.theme.SystemBarIcons
 import de.timompf.secretcontacts.ui.theme.frameColor
@@ -138,7 +140,10 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
     var visibility by remember { mutableStateOf<String?>(null) }
     var favorite by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var birthdayError by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    /** Contacts that may be the same as the new one, shown before it is saved. */
+    var similar by remember { mutableStateOf<List<LoadedContact>>(emptyList()) }
     var confirmDiscard by remember { mutableStateOf(false) }
 
     /** Everything the user can change here, to notice unsaved changes. */
@@ -196,10 +201,11 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
         if (uri != null) scope.launch { photo = loadPhoto(context, uri) ?: photo }
     }
 
-    fun save() {
+    fun save(evenIfSimilar: Boolean = false) {
         val birthdayIso = if (birthday.isBlank()) null else parseBirthdayInput(birthday)
         if (birthday.isNotBlank() && birthdayIso == null) {
-            error = context.getString(R.string.error_birthday)
+            birthdayError = context.getString(R.string.error_birthday)
+            error = birthdayError
             return
         }
         val data = ContactData(
@@ -224,6 +230,13 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
         saving = true
         scope.launch {
             try {
+                if (contactId == null && !evenIfSimilar) {
+                    similar = app.repository.duplicatesOf(data)
+                    if (similar.isNotEmpty()) {
+                        saving = false
+                        return@launch
+                    }
+                }
                 val original = originalBookId
                 app.repository.save(original ?: bookId, data, contactId)
                 val moved = contactId != null && original != null && original != bookId
@@ -253,13 +266,13 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
                         Text(
                             stringResource(if (contactId == null) R.string.contact_new else R.string.contact_edit),
                             style = MaterialTheme.typography.titleLarge,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.semantics { heading() },
                         )
                     }
                 }
-                PrimaryButton(onClick = ::save, enabled = !saving) { FixedSlotText { Text(stringResource(R.string.save)) } }
+                PrimaryButton(onClick = { save() }, enabled = !saving) { FixedSlotText { Text(stringResource(R.string.save)) } }
             }
         }
         BookTabs(
@@ -328,7 +341,19 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
                     }
                     AddButton(stringResource(R.string.add_address)) { addresses.add(EditAddress(PostalAddress())) }
 
-                    Field(birthday, { birthday = it }, stringResource(R.string.field_birthday_input), keyboard = KeyboardType.Number)
+                    Field(
+                        birthday,
+                        {
+                            birthday = it
+                            if (birthdayError != null) {
+                                birthdayError = null
+                                error = null
+                            }
+                        },
+                        stringResource(R.string.field_birthday_input),
+                        keyboard = KeyboardType.Number,
+                        error = birthdayError,
+                    )
                     FormField(note, { note = it }, stringResource(R.string.field_note), singleLine = false, minLines = 3)
                     Spacer(Modifier.navigationBarsPadding().height(24.dp))
                 }
@@ -336,6 +361,31 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
         }
     }
 
+    if (similar.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { similar = emptyList() },
+            title = { Text(stringResource(R.string.create_duplicate_title)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.create_duplicate_text))
+                    for (contact in similar) {
+                        val itsBook = books.firstOrNull { it.id == contact.entity.bookId }
+                        Column {
+                            Text(contact.data.displayName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                            VisibilityLabel(!Visibility.effective(contact.data.visibility, itsBook?.visibleToOtherApps == true), prefix = itsBook?.name)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    similar = emptyList()
+                    save(evenIfSimilar = true)
+                }) { Text(stringResource(R.string.create_duplicate_save)) }
+            },
+            dismissButton = { TextButton(onClick = { similar = emptyList() }) { Text(stringResource(R.string.discard_keep)) } },
+        )
+    }
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
@@ -380,6 +430,7 @@ private fun Field(
     modifier: Modifier = Modifier.fillMaxWidth(),
     keyboard: KeyboardType = KeyboardType.Text,
     capitalize: Boolean = false,
+    error: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     FormField(
@@ -391,17 +442,26 @@ private fun Field(
             keyboardType = keyboard,
             capitalization = if (capitalize) KeyboardCapitalization.Words else KeyboardCapitalization.None,
         ),
+        error = error,
         trailing = trailing,
     )
 }
 
 @Composable
 private fun ValueRow(item: EditValue, keyboard: KeyboardType, types: List<String>, label: String, onRemove: () -> Unit) {
-    Field(item.value, { item.value = it }, label, keyboard = keyboard) {
+    val controls = @Composable {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TypeMenu(item.type, types) { item.type = it }
             RemoveButton(stringResource(R.string.remove_what, label), onRemove)
         }
+    }
+    if (largeFont()) {
+        Column(horizontalAlignment = Alignment.End) {
+            Field(item.value, { item.value = it }, label, keyboard = keyboard)
+            controls()
+        }
+    } else {
+        Field(item.value, { item.value = it }, label, keyboard = keyboard, trailing = controls)
     }
 }
 
