@@ -56,7 +56,7 @@ Diese Punkte lassen sich nur auf dem Handy prüfen. Bitte einmal durchgehen und 
 - [ ] **Einstellungen > Doppelte Kontakte** zeigt Gruppen mit gleichem Namen, gleicher Nummer oder gleicher E-Mail-Adresse.
 - [ ] Zwei Einträge zusammenführen: Das Ergebnis entspricht der Vorschau, die alten Einträge sind nach dem Abgleich auch in Baïkal weg.
 - [ ] Einen versteckten und einen sichtbaren Eintrag zusammenführen: Das Ergebnis ist versteckt und fehlt in der Google-Kontakte-App.
-- [ ] „Nicht dieselbe Person“ antippen: Die Gruppe kommt auch nach einem Neustart nicht wieder.
+- [ ] „Kein doppelter Kontakt“ antippen: Die Gruppe kommt auch nach einem Neustart nicht wieder.
 - [ ] Neuen Kontakt mit einer vorhandenen Nummer speichern: Die App fragt vorher nach.
 - [ ] TalkBack: Übersicht und Vergleich lassen sich ohne Hinsehen bedienen.
 
