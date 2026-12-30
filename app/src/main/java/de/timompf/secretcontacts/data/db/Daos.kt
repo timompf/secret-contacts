@@ -53,7 +53,7 @@ interface BookDao {
 
 @Dao
 interface ContactDao {
-    @Query("SELECT id, bookId, displayName, sortKey, organization, searchText, visibility, sortKeyGiven FROM contacts WHERE state != 'DELETED' ORDER BY sortKey")
+    @Query("SELECT id, bookId, displayName, sortKey, organization, searchText, visibility, sortKeyGiven, favorite FROM contacts WHERE state != 'DELETED' ORDER BY sortKey")
     fun observeRows(): Flow<List<ContactRow>>
 
     @Query("SELECT * FROM contacts WHERE id = :id AND state != 'DELETED'")

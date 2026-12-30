@@ -5,9 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
+import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 
 data class SimInfo(val id: String, val label: String, internal val handle: PhoneAccountHandle)
@@ -16,16 +18,27 @@ object Sims {
     fun hasPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
 
+    /** Whether the phone has room for two SIM cards. Needs no permission. */
+    fun hasSeveralSlots(context: Context): Boolean {
+        val telephony = context.getSystemService(TelephonyManager::class.java) ?: return false
+        @Suppress("DEPRECATION")
+        return (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) telephony.activeModemCount else telephony.phoneCount) > 1
+    }
+
     /** The SIM cards that can place calls right now. Empty without the phone permission. */
     fun available(context: Context): List<SimInfo> {
         if (!hasPermission(context)) return emptyList()
         val telecom = context.getSystemService(TelecomManager::class.java) ?: return emptyList()
         return try {
-            telecom.callCapablePhoneAccounts.mapIndexed { index, handle ->
+            val sims = telecom.callCapablePhoneAccounts.mapIndexed { index, handle ->
                 // The label needs a further permission on some versions; the SIM itself is usable without it.
                 val label = runCatching { telecom.getPhoneAccount(handle)?.label?.toString() }.getOrNull()
                     ?.takeIf { it.isNotBlank() } ?: "SIM ${index + 1}"
                 SimInfo(handle.id, label, handle)
+            }
+            // Two cards of the same provider often have the same name.
+            sims.mapIndexed { index, sim ->
+                if (sims.count { it.label == sim.label } > 1) sim.copy(label = "${sim.label} (${index + 1})") else sim
             }
         } catch (e: SecurityException) {
             emptyList()

@@ -10,6 +10,7 @@ Kontakte-App für Android, die mehrere Adressbücher per CardDAV mit einem eigen
 - Name beim Klingeln auch für versteckte Kontakte (eigenes Fenster über der Telefon-App)
 - Anrufverlauf mit Namen aus allen Büchern
 - Anrufen und SMS aus der App, bei zwei SIM-Karten mit Auswahl und Standard-SIM pro Buch oder Kontakt
+- Favoriten: Stern im Kontakt, sie stehen oben im jeweiligen Buch und werden mit abgeglichen
 - Import aus `.vcf`-Dateien, zum Beispiel aus Google Kontakte
 
 Bewusst nicht dabei: Gruppen, eigenes Wählfeld, eigene SMS-Ansicht. Änderungen, die andere Apps an sichtbaren Kontakten machen, gehen nicht zurück an den Server. Sichtbare Kontakte sind in anderen Apps schreibgeschützt und werden in dieser App bearbeitet.

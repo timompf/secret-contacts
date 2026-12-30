@@ -57,6 +57,8 @@ data class ContactData(
     val photo: ByteArray? = null,
     /** Override of the book's visibility for other apps: [Visibility.VISIBLE], [Visibility.HIDDEN] or null (like the book). */
     val visibility: String? = null,
+    /** Favorites stand at the top of their book. */
+    val favorite: Boolean = false,
 ) {
     val displayName: String
         get() {
@@ -96,7 +98,7 @@ data class ContactData(
         return uid == other.uid && givenName == other.givenName && familyName == other.familyName &&
             organization == other.organization && phones == other.phones && emails == other.emails &&
             addresses == other.addresses && birthday == other.birthday && note == other.note &&
-            visibility == other.visibility &&
+            visibility == other.visibility && favorite == other.favorite &&
             (photo?.contentEquals(other.photo) ?: (other.photo == null))
     }
 
@@ -111,6 +113,7 @@ data class ContactData(
         result = 31 * result + (birthday?.hashCode() ?: 0)
         result = 31 * result + note.hashCode()
         result = 31 * result + (visibility?.hashCode() ?: 0)
+        result = 31 * result + favorite.hashCode()
         result = 31 * result + (photo?.contentHashCode() ?: 0)
         return result
     }

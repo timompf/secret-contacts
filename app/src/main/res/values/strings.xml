@@ -90,6 +90,8 @@
     <string name="photo_remove">Foto entfernen</string>
     <string name="sim_pick_title">Mit welcher SIM anrufen?</string>
     <string name="sim_for_contact">SIM für diesen Kontakt</string>
+    <string name="sim_choose">SIM auswählen</string>
+    <string name="sim_needs_permission">Braucht Zugriff aufs Telefon</string>
     <string name="sim_for_book">SIM für dieses Buch</string>
     <string name="sim_from_book">%1$s (vom Buch)</string>
     <string name="sim_ask">Jedes Mal fragen</string>
@@ -172,6 +174,9 @@
     <string name="export_title">Als Datei sichern</string>
     <string name="export_done">Datei gespeichert</string>
     <string name="export_failed">Die Datei konnte nicht gespeichert werden</string>
+    <string name="favorite">Favorit</string>
+    <string name="favorite_add">Zu Favoriten hinzufügen</string>
+    <string name="favorite_remove">Aus Favoriten entfernen</string>
     <string name="sort">Sortieren</string>
     <string name="sort_last">Nachname</string>
     <string name="sort_first">Vorname</string>

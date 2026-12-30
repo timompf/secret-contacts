@@ -54,6 +54,8 @@ data class ContactEntity(
     val visibility: String? = null,
     /** Sort key with the first name first. */
     @ColumnInfo(defaultValue = "") val sortKeyGiven: String = "",
+    /** Derived from the vCard. */
+    @ColumnInfo(defaultValue = "0") val favorite: Boolean = false,
 )
 
 @Entity(
@@ -79,6 +81,7 @@ data class ContactRow(
     val searchText: String,
     val visibility: String?,
     val sortKeyGiven: String,
+    val favorite: Boolean,
 )
 
 /** A number with the contact it belongs to. */

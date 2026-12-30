@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Check
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SortByAlpha
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.SyncProblem
 import androidx.compose.material3.AlertDialog
@@ -190,6 +192,17 @@ fun ContactListScreen(
                 if (selection.isNotEmpty()) {
                     IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cancel)) }
                     Text(stringResource(R.string.selected_count, selection.size), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    val allFavorites = rows.none { it.id in selection && !it.favorite }
+                    IconButton(onClick = {
+                        val ids = selection
+                        selection = emptySet()
+                        scope.launch { app.repository.setFavorite(ids, !allFavorites) }
+                    }) {
+                        Icon(
+                            if (allFavorites) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                            contentDescription = stringResource(if (allFavorites) R.string.favorite_remove else R.string.favorite_add),
+                        )
+                    }
                     if (books.size > 1) {
                         IconButton(onClick = { chooseTarget = true }) {
                             Icon(Icons.AutoMirrored.Outlined.DriveFileMove, contentDescription = stringResource(R.string.move))
@@ -343,7 +356,7 @@ fun ContactListScreen(
                 modifier = Modifier.weight(1f),
             ) { page ->
                 val pageBook = books[page]
-                val entries = remember(rows, pageBook.id, sortMode) { listEntries(rows.filter { it.bookId == pageBook.id }, sortMode) }
+                val entries = remember(rows, pageBook.id, sortMode) { listEntries(rows.filter { it.bookId == pageBook.id }, sortMode, favoritesFirst = true) }
                 TabPage(hidden = !pageBook.visibleToOtherApps, first = page == 0, last = page == books.lastIndex) { list(entries, pageBook) }
             }
         }
@@ -381,18 +394,22 @@ fun ContactListScreen(
 }
 
 /** A row together with the letter beside it, empty when the row before has the same one. */
-private data class ListEntry(val row: ContactRow, val letter: String)
+internal data class ListEntry(val row: ContactRow, val letter: String)
 
-/** Sorts [rows] and puts the letter beside the first row of each group. */
-private fun listEntries(rows: List<ContactRow>, sortMode: String): List<ListEntry> {
+/**
+ * Sorts [rows] and puts the letter beside the first row of each group. With [favoritesFirst] the favorites stand
+ * on top in the same order; they have no letter, because the list shows a star in its place.
+ */
+internal fun listEntries(rows: List<ContactRow>, sortMode: String, favoritesFirst: Boolean = false): List<ListEntry> {
     val sorted = when (sortMode) {
         "FIRST" -> rows.sortedBy { it.sortKeyGiven }
         "ORG" -> rows.sortedWith(compareBy({ it.organization.isBlank() }, { it.organization.lowercase(Locale.ROOT) }, { it.sortKey }))
         "RECENT" -> rows.sortedByDescending { it.id }
         else -> rows
     }
+    val (favorites, others) = sorted.partition { favoritesFirst && it.favorite }
     var last = ""
-    return sorted.map { row ->
+    return favorites.map { ListEntry(it, "") } + others.map { row ->
         val letter = letterOf(row, sortMode)
         ListEntry(row, letter.takeIf { it != last }.orEmpty()).also { last = letter }
     }
@@ -477,7 +494,11 @@ private fun ContactListItem(
             .padding(end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (letter != null) {
+        if (letter != null && row.favorite) {
+            Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Star, contentDescription = stringResource(R.string.favorite), tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            }
+        } else if (letter != null) {
             Text(letter, style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.width(48.dp))
         } else {
             Spacer(Modifier.width(16.dp))

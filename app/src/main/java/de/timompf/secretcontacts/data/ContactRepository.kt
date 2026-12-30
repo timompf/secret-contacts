@@ -165,9 +165,7 @@ class ContactRepository(
     suspend fun save(bookId: Long, data: ContactData, existingId: Long?): Long = withContext(Dispatchers.IO) {
         val existing = existingId?.let { db.contacts().get(it) }
         val id = if (existing != null) {
-            val vcard = VCardMapper.write(data.copy(uid = existing.uid), existing.vcard)
-            val state = if (existing.href == null) SyncState.NEW else SyncState.DIRTY
-            indexer.store(existing.copy(vcard = vcard, state = state.name))
+            change(existing, data)
         } else {
             val withUid = data.copy(uid = UUID.randomUUID().toString())
             val vcard = VCardMapper.write(withUid, null)
@@ -178,6 +176,24 @@ class ContactRepository(
         }
         afterLocalChange()
         id
+    }
+
+    /** Writes [data] into [existing] and marks it for the next upload. */
+    private fun change(existing: ContactEntity, data: ContactData): Long {
+        val vcard = VCardMapper.write(data.copy(uid = existing.uid), existing.vcard)
+        val state = if (existing.href == null) SyncState.NEW else SyncState.DIRTY
+        return indexer.store(existing.copy(vcard = vcard, state = state.name))
+    }
+
+    suspend fun setFavorite(ids: Collection<Long>, favorite: Boolean) = withContext(Dispatchers.IO) {
+        db.runInTransaction {
+            for (id in ids) {
+                val entity = db.contacts().get(id) ?: continue
+                val data = parse(entity) ?: continue
+                if (data.favorite != favorite) change(entity, data.copy(favorite = favorite))
+            }
+        }
+        afterLocalChange()
     }
 
     suspend fun delete(ids: Collection<Long>) = withContext(Dispatchers.IO) {
