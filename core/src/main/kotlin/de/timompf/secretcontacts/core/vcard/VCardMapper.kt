@@ -13,12 +13,30 @@ import ezvcard.parameter.EmailType
 import ezvcard.parameter.ImageType
 import ezvcard.parameter.TelephoneType
 import ezvcard.property.Address
+import ezvcard.property.Agent
+import ezvcard.property.Anniversary
 import ezvcard.property.Birthday
+import ezvcard.property.Birthplace
+import ezvcard.property.Classification
+import ezvcard.property.Deathdate
+import ezvcard.property.Deathplace
 import ezvcard.property.Email
+import ezvcard.property.FormattedName
+import ezvcard.property.Gender
+import ezvcard.property.Kind
+import ezvcard.property.Mailer
+import ezvcard.property.Note
+import ezvcard.property.Organization
 import ezvcard.property.Photo
+import ezvcard.property.ProductId
+import ezvcard.property.Profile
+import ezvcard.property.RawProperty
+import ezvcard.property.Revision
+import ezvcard.property.SortString
 import ezvcard.property.StructuredName
 import ezvcard.property.Telephone
 import ezvcard.property.Uid
+import ezvcard.property.VCardProperty
 import ezvcard.util.PartialDate
 import java.time.LocalDate
 import java.time.temporal.Temporal
@@ -37,6 +55,16 @@ object VCardMapper {
     private const val FAVORITE_VALUE = "1"
     private const val OMIT_YEAR = "X-APPLE-OMIT-YEAR"
     private const val OMIT_YEAR_VALUE = 1604
+    /** Properties whose content is already part of the merged [ContactData], or that describe a single card. */
+    private val MERGED_BY_APP: Set<Class<out VCardProperty>> = setOf(
+        Uid::class.java, StructuredName::class.java, FormattedName::class.java, Organization::class.java, Telephone::class.java,
+        Email::class.java, Address::class.java, Birthday::class.java, Note::class.java, Photo::class.java,
+        Revision::class.java, ProductId::class.java, Kind::class.java, Profile::class.java,
+    )
+    private val ONLY_ONCE: Set<Class<out VCardProperty>> = setOf(
+        Gender::class.java, Anniversary::class.java, Deathdate::class.java, Birthplace::class.java, Deathplace::class.java,
+        SortString::class.java, Classification::class.java, Mailer::class.java, Agent::class.java,
+    )
 
     fun parse(vcard: String): ContactData {
         val card = Ezvcard.parse(vcard).first() ?: throw IllegalArgumentException("Keine vCard gefunden")
@@ -79,6 +107,45 @@ object VCardMapper {
         apply(card, data)
         return serialize(card)
     }
+
+    /**
+     * Writes [data], merged from several contacts, into [original]. Everything the app does not know is taken over
+     * from [others] too, together with the custom labels of their values.
+     */
+    fun merge(data: ContactData, original: String, others: List<String>): String {
+        val card = requireNotNull(Ezvcard.parse(original).first()) { "Keine vCard gefunden" }
+        val donors = others.mapNotNull { Ezvcard.parse(it).first() }
+        // Groups tie a label to its value and are only unique within one card.
+        donors.forEachIndexed { i, donor -> donor.properties.forEach { p -> p.group = p.group?.let { "m${i + 1}$it" } } }
+        val notes = (listOf(card) + donors).flatMap { it.notes.drop(1) }
+
+        // Prefixes, middle names and departments belong to the name and the organization that were chosen.
+        fun nameOf(c: VCard) = toData(c).let { it.givenName to it.familyName }
+        val name = data.givenName to data.familyName
+        if (nameOf(card) != name) donors.firstOrNull { it.structuredName != null && nameOf(it) == name }?.let { card.structuredName = it.structuredName }
+        if (card.organization == null) donors.firstNotNullOfOrNull { it.organization }?.let { card.organization = it }
+
+        apply(card, data, donors)
+        for (note in notes) if (card.notes.none { it.value == note.value }) card.addNote(note)
+        for (donor in donors) {
+            for (property in donor.properties) {
+                val type = property.javaClass
+                if (type in MERGED_BY_APP || isLabel(property) || isOwn(property)) continue
+                val same = card.properties.filter { it.javaClass == type }
+                if (same.any { withoutGroup(it) == withoutGroup(property) } || (type in ONLY_ONCE && same.isNotEmpty())) continue
+                card.addProperty(property)
+            }
+            val groups = card.properties.mapNotNullTo(HashSet()) { it.group }
+            donor.properties.filter { isLabel(it) && it.group in groups }.forEach(card::addProperty)
+        }
+        return serialize(card)
+    }
+
+    private fun isLabel(p: VCardProperty) = p is RawProperty && p.propertyName.equals("X-ABLABEL", ignoreCase = true)
+
+    private fun isOwn(p: VCardProperty) = p is RawProperty && p.propertyName.uppercase() in setOf(VISIBILITY, FAVORITE)
+
+    private fun withoutGroup(p: VCardProperty): VCardProperty = p.copy().also { it.group = null }
 
     private fun serialize(card: VCard): String {
         val version = card.version ?: VCardVersion.V3_0
@@ -137,7 +204,8 @@ object VCardMapper {
         )
     }
 
-    private fun apply(card: VCard, d: ContactData) {
+    /** Values of [donors] keep their original property as well, like the ones that are already in [card]. */
+    private fun apply(card: VCard, d: ContactData, donors: List<VCard> = emptyList()) {
         card.uid = Uid(d.uid)
 
         val n = card.structuredName ?: StructuredName().also { card.structuredName = it }
@@ -152,7 +220,7 @@ object VCardMapper {
         }
 
         // Unchanged entries keep their original property, including parameters the app does not know.
-        val oldPhones = card.telephoneNumbers.toList()
+        val oldPhones = card.telephoneNumbers + donors.flatMap { it.telephoneNumbers }
         card.telephoneNumbers.clear()
         for (p in d.phones.filter { it.value.isNotBlank() }) {
             val keep = oldPhones.firstOrNull { (it.text ?: it.uri?.number)?.trim() == p.value.trim() && phoneType(it) == p.type }
@@ -166,7 +234,7 @@ object VCardMapper {
             })
         }
 
-        val oldEmails = card.emails.toList()
+        val oldEmails = card.emails + donors.flatMap { it.emails }
         card.emails.clear()
         for (e in d.emails.filter { it.value.isNotBlank() }) {
             val keep = oldEmails.firstOrNull { it.value?.trim() == e.value.trim() && emailType(it) == e.type }
@@ -179,7 +247,7 @@ object VCardMapper {
             })
         }
 
-        val oldAddresses = card.addresses.toList()
+        val oldAddresses = card.addresses + donors.flatMap { it.addresses }
         card.addresses.clear()
         for (a in d.addresses.filterNot { it.isBlank }) {
             val keep = oldAddresses.firstOrNull {
