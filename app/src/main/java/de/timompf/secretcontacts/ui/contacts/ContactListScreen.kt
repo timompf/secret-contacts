@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Check
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SortByAlpha
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.SyncProblem
 import androidx.compose.material3.AlertDialog
@@ -94,6 +96,8 @@ import de.timompf.secretcontacts.data.db.ContactRow
 import de.timompf.secretcontacts.ui.common.Avatar
 import de.timompf.secretcontacts.ui.common.BookTabs
 import de.timompf.secretcontacts.ui.common.EmptyState
+import de.timompf.secretcontacts.ui.common.ErrorText
+import de.timompf.secretcontacts.ui.common.FixedSlotText
 import de.timompf.secretcontacts.ui.common.TabPage
 import de.timompf.secretcontacts.ui.common.VisibilityIcon
 import de.timompf.secretcontacts.ui.common.VisibilityLabel
@@ -176,7 +180,11 @@ fun ContactListScreen(
         scope.launch {
             val loaded = app.repository.load(row.id)
             val number = loaded?.data?.phones?.firstOrNull()?.value
-            if (number != null) caller.call(number, loaded.entity.sim, bookById[row.bookId]?.defaultSim) else onOpen(row.id)
+            if (number != null) {
+                caller.call(number, loaded.numberSims[app.repository.matchKey(number)], loaded.entity.sim, bookById[row.bookId]?.defaultSim)
+            } else {
+                onOpen(row.id)
+            }
         }
     }
 
@@ -189,7 +197,22 @@ fun ContactListScreen(
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (selection.isNotEmpty()) {
                     IconButton(onClick = { selection = emptySet() }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cancel)) }
-                    Text(stringResource(R.string.selected_count, selection.size), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                    Box(Modifier.weight(1f)) {
+                        FixedSlotText {
+                            Text(stringResource(R.string.selected_count, selection.size), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    val allFavorites = rows.none { it.id in selection && !it.favorite }
+                    IconButton(onClick = {
+                        val ids = selection
+                        selection = emptySet()
+                        scope.launch { app.repository.setFavorite(ids, !allFavorites) }
+                    }) {
+                        Icon(
+                            if (allFavorites) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                            contentDescription = stringResource(if (allFavorites) R.string.favorite_remove else R.string.favorite_add),
+                        )
+                    }
                     if (books.size > 1) {
                         IconButton(onClick = { chooseTarget = true }) {
                             Icon(Icons.AutoMirrored.Outlined.DriveFileMove, contentDescription = stringResource(R.string.move))
@@ -208,6 +231,7 @@ fun ContactListScreen(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(label)) },
                                     leadingIcon = { RadioButton(selected = sortMode == mode, onClick = null) },
+                                    modifier = Modifier.semantics { selected = sortMode == mode },
                                     onClick = {
                                         sortMode = mode
                                         app.prefs.sortMode = mode
@@ -234,12 +258,7 @@ fun ContactListScreen(
 
         if (status.failed && status.message != null) {
             WorldCard(hidden = false, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                Text(
-                    status.message.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                )
+                ErrorText(status.message, Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
             }
         }
 
@@ -343,7 +362,7 @@ fun ContactListScreen(
                 modifier = Modifier.weight(1f),
             ) { page ->
                 val pageBook = books[page]
-                val entries = remember(rows, pageBook.id, sortMode) { listEntries(rows.filter { it.bookId == pageBook.id }, sortMode) }
+                val entries = remember(rows, pageBook.id, sortMode) { listEntries(rows.filter { it.bookId == pageBook.id }, sortMode, favoritesFirst = true) }
                 TabPage(hidden = !pageBook.visibleToOtherApps, first = page == 0, last = page == books.lastIndex) { list(entries, pageBook) }
             }
         }
@@ -381,18 +400,22 @@ fun ContactListScreen(
 }
 
 /** A row together with the letter beside it, empty when the row before has the same one. */
-private data class ListEntry(val row: ContactRow, val letter: String)
+internal data class ListEntry(val row: ContactRow, val letter: String)
 
-/** Sorts [rows] and puts the letter beside the first row of each group. */
-private fun listEntries(rows: List<ContactRow>, sortMode: String): List<ListEntry> {
+/**
+ * Sorts [rows] and puts the letter beside the first row of each group. With [favoritesFirst] the favorites stand
+ * on top in the same order; they have no letter, because the list shows a star in its place.
+ */
+internal fun listEntries(rows: List<ContactRow>, sortMode: String, favoritesFirst: Boolean = false): List<ListEntry> {
     val sorted = when (sortMode) {
         "FIRST" -> rows.sortedBy { it.sortKeyGiven }
         "ORG" -> rows.sortedWith(compareBy({ it.organization.isBlank() }, { it.organization.lowercase(Locale.ROOT) }, { it.sortKey }))
         "RECENT" -> rows.sortedByDescending { it.id }
         else -> rows
     }
+    val (favorites, others) = sorted.partition { favoritesFirst && it.favorite }
     var last = ""
-    return sorted.map { row ->
+    return favorites.map { ListEntry(it, "") } + others.map { row ->
         val letter = letterOf(row, sortMode)
         ListEntry(row, letter.takeIf { it != last }.orEmpty()).also { last = letter }
     }
@@ -471,13 +494,17 @@ private fun ContactListItem(
         Modifier
             .fillMaxWidth()
             .background(if (selected) scheme.secondaryContainer else Color.Transparent)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(onLongClickLabel = stringResource(R.string.select), onClick = onClick, onLongClick = onLongClick)
             .semantics { this.selected = selected }
             .heightIn(min = 60.dp)
             .padding(end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (letter != null) {
+        if (letter != null && row.favorite) {
+            Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Star, contentDescription = stringResource(R.string.favorite), tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            }
+        } else if (letter != null) {
             Text(letter, style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.width(48.dp))
         } else {
             Spacer(Modifier.width(16.dp))

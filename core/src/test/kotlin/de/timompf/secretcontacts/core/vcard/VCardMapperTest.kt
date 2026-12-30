@@ -111,6 +111,17 @@ class VCardMapperTest {
     }
 
     @Test
+    fun favoriteIsStoredInTheCardAndCanBeCleared() {
+        val original = VCardMapper.write(full.copy(photo = null), null)
+        assertTrue(!original.contains("X-SECRETCONTACTS-FAVORITE"))
+        val starred = VCardMapper.write(VCardMapper.parse(original).copy(favorite = true), original)
+        assertTrue(starred.contains("X-SECRETCONTACTS-FAVORITE:1"))
+        val parsed = VCardMapper.parse(starred)
+        assertTrue(parsed.favorite)
+        assertEquals(VCardMapper.parse(original), VCardMapper.parse(VCardMapper.write(parsed.copy(favorite = false), starred)))
+    }
+
+    @Test
     fun effectiveVisibilityPrefersTheContact() {
         assertTrue(Visibility.effective(Visibility.VISIBLE, bookVisible = false))
         assertTrue(!Visibility.effective(Visibility.HIDDEN, bookVisible = true))

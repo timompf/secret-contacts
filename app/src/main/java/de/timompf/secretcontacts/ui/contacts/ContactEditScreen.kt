@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -57,7 +59,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -72,6 +76,8 @@ import de.timompf.secretcontacts.core.model.PostalAddress
 import de.timompf.secretcontacts.core.model.ValueType
 import de.timompf.secretcontacts.core.model.Visibility
 import de.timompf.secretcontacts.ui.common.BookTabs
+import de.timompf.secretcontacts.ui.common.ErrorText
+import de.timompf.secretcontacts.ui.common.FixedSlotText
 import de.timompf.secretcontacts.ui.common.FormField
 import de.timompf.secretcontacts.ui.common.PrimaryButton
 import de.timompf.secretcontacts.ui.common.TabPage
@@ -130,8 +136,30 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
     var note by remember { mutableStateOf("") }
     var photo by remember { mutableStateOf<ByteArray?>(null) }
     var visibility by remember { mutableStateOf<String?>(null) }
+    var favorite by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
+
+    /** Everything the user can change here, to notice unsaved changes. */
+    fun input(): List<Any?> = listOf(
+        given, family, organization, birthday, note, photo,
+        // Empty lines are not saved, so they are no change either.
+        phones.filter { it.value.isNotBlank() }.map { it.value to it.type },
+        emails.filter { it.value.isNotBlank() }.map { it.value to it.type },
+        addresses.map { listOf(it.street, it.postalCode, it.city, it.country) to it.type }.filter { (lines, _) -> lines.any(String::isNotBlank) },
+    )
+    var savedInput by remember { mutableStateOf(input()) }
+    val changed = loaded && (input() != savedInput || (originalBookId != null && bookId != originalBookId))
+    fun close() {
+        when {
+            // Leaving now would cut off the saving halfway.
+            saving -> Unit
+            changed -> confirmDiscard = true
+            else -> onDone(false)
+        }
+    }
+    BackHandler(enabled = changed || saving) { close() }
 
     LaunchedEffect(contactId) {
         if (contactId != null) {
@@ -155,6 +183,8 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
             note = d.note
             photo = d.photo
             visibility = d.visibility
+            favorite = d.favorite
+            savedInput = input()
             loaded = true
         }
     }
@@ -184,6 +214,7 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
             note = note.trim(),
             photo = photo,
             visibility = visibility,
+            favorite = favorite,
         )
         if (data.givenName.isEmpty() && data.familyName.isEmpty() && data.organization.isEmpty() && data.phones.isEmpty() && data.emails.isEmpty()) {
             error = context.getString(R.string.error_empty_contact)
@@ -216,15 +247,19 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
     Column(Modifier.fillMaxSize().background(frame).statusBarsPadding()) {
         CompositionLocalProvider(LocalContentColor provides onFrameColor()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { onDone(false) }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cancel)) }
-                Text(
-                    stringResource(if (contactId == null) R.string.contact_new else R.string.contact_edit),
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).semantics { heading() },
-                )
-                PrimaryButton(onClick = ::save, enabled = !saving) { Text(stringResource(R.string.save)) }
+                IconButton(onClick = ::close) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cancel)) }
+                Box(Modifier.weight(1f)) {
+                    FixedSlotText {
+                        Text(
+                            stringResource(if (contactId == null) R.string.contact_new else R.string.contact_edit),
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                    }
+                }
+                PrimaryButton(onClick = ::save, enabled = !saving) { FixedSlotText { Text(stringResource(R.string.save)) } }
             }
         }
         BookTabs(
@@ -250,52 +285,70 @@ fun ContactEditScreen(app: App, contactId: Long?, initialBookId: Long?, initialN
             modifier = Modifier.weight(1f),
         ) {
             SystemBarIcons(top = frame, bottom = MaterialTheme.colorScheme.background)
-            Column(
-                Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Spacer(Modifier.height(8.dp))
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-                if (hidden == book.visibleToOtherApps) VisibilityLabel(hidden, prefix = stringResource(R.string.contact_differs))
+            Column(Modifier.fillMaxSize()) {
+                // Stays in view, wherever the form is scrolled to.
+                ErrorText(error, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
+                Column(
+                    Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Spacer(Modifier.height(8.dp))
+                    if (hidden == book.visibleToOtherApps) VisibilityLabel(hidden, prefix = stringResource(R.string.contact_differs))
 
-                PhotoRow(photo, onPick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, onRemove = { photo = null })
+                    PhotoRow(photo, onPick = { pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, onRemove = { photo = null })
 
-                Field(given, { given = it }, stringResource(R.string.field_given), capitalize = true)
-                Field(family, { family = it }, stringResource(R.string.field_family), capitalize = true)
-                Field(organization, { organization = it }, stringResource(R.string.field_organization), capitalize = true)
+                    Field(given, { given = it }, stringResource(R.string.field_given), capitalize = true)
+                    Field(family, { family = it }, stringResource(R.string.field_family), capitalize = true)
+                    Field(organization, { organization = it }, stringResource(R.string.field_organization), capitalize = true)
 
-                Spacer(Modifier.height(8.dp))
-                for (phone in phones) {
-                    ValueRow(phone, KeyboardType.Phone, listOf(ValueType.CELL, ValueType.HOME, ValueType.WORK, ValueType.OTHER), stringResource(R.string.field_number)) { phones.remove(phone) }
-                }
-                AddButton(stringResource(R.string.add_phone)) { phones.add(EditValue("", ValueType.CELL)) }
-
-                for (mail in emails) {
-                    ValueRow(mail, KeyboardType.Email, listOf(ValueType.HOME, ValueType.WORK, ValueType.OTHER), stringResource(R.string.field_email)) { emails.remove(mail) }
-                }
-                AddButton(stringResource(R.string.add_email)) { emails.add(EditValue("", ValueType.HOME)) }
-
-                for (address in addresses) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.section_address), style = MaterialTheme.typography.titleSmall)
-                        TypeMenu(address.type, listOf(ValueType.HOME, ValueType.WORK, ValueType.OTHER)) { address.type = it }
-                        Spacer(Modifier.weight(1f))
-                        RemoveButton { addresses.remove(address) }
+                    Spacer(Modifier.height(8.dp))
+                    for (phone in phones) {
+                        ValueRow(phone, KeyboardType.Phone, listOf(ValueType.CELL, ValueType.HOME, ValueType.WORK, ValueType.OTHER), stringResource(R.string.field_number)) { phones.remove(phone) }
                     }
-                    Field(address.street, { address.street = it }, stringResource(R.string.field_street), capitalize = true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Field(address.postalCode, { address.postalCode = it }, stringResource(R.string.field_postal_code), modifier = Modifier.width(120.dp))
-                        Field(address.city, { address.city = it }, stringResource(R.string.field_city), capitalize = true, modifier = Modifier.weight(1f))
-                    }
-                    Field(address.country, { address.country = it }, stringResource(R.string.field_country), capitalize = true)
-                }
-                AddButton(stringResource(R.string.add_address)) { addresses.add(EditAddress(PostalAddress())) }
+                    AddButton(stringResource(R.string.add_phone)) { phones.add(EditValue("", ValueType.CELL)) }
 
-                Field(birthday, { birthday = it }, stringResource(R.string.field_birthday_input), keyboard = KeyboardType.Number)
-                FormField(note, { note = it }, stringResource(R.string.field_note), singleLine = false, minLines = 3)
-                Spacer(Modifier.navigationBarsPadding().height(24.dp))
+                    for (mail in emails) {
+                        ValueRow(mail, KeyboardType.Email, listOf(ValueType.HOME, ValueType.WORK, ValueType.OTHER), stringResource(R.string.field_email)) { emails.remove(mail) }
+                    }
+                    AddButton(stringResource(R.string.add_email)) { emails.add(EditValue("", ValueType.HOME)) }
+
+                    for (address in addresses) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.section_address), style = MaterialTheme.typography.titleSmall)
+                            TypeMenu(address.type, listOf(ValueType.HOME, ValueType.WORK, ValueType.OTHER)) { address.type = it }
+                            Spacer(Modifier.weight(1f))
+                            RemoveButton(stringResource(R.string.remove_what, stringResource(R.string.section_address))) { addresses.remove(address) }
+                        }
+                        Field(address.street, { address.street = it }, stringResource(R.string.field_street), capitalize = true)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Field(address.postalCode, { address.postalCode = it }, stringResource(R.string.field_postal_code), modifier = Modifier.width(120.dp))
+                            Field(address.city, { address.city = it }, stringResource(R.string.field_city), capitalize = true, modifier = Modifier.weight(1f))
+                        }
+                        Field(address.country, { address.country = it }, stringResource(R.string.field_country), capitalize = true)
+                    }
+                    AddButton(stringResource(R.string.add_address)) { addresses.add(EditAddress(PostalAddress())) }
+
+                    Field(birthday, { birthday = it }, stringResource(R.string.field_birthday_input), keyboard = KeyboardType.Number)
+                    FormField(note, { note = it }, stringResource(R.string.field_note), singleLine = false, minLines = 3)
+                    Spacer(Modifier.navigationBarsPadding().height(24.dp))
+                }
             }
         }
+    }
+
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(stringResource(R.string.discard_title)) },
+            text = { Text(stringResource(R.string.discard_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDiscard = false
+                    onDone(false)
+                }) { Text(stringResource(R.string.discard), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.discard_keep)) } },
+        )
     }
 }
 
@@ -347,13 +400,13 @@ private fun ValueRow(item: EditValue, keyboard: KeyboardType, types: List<String
     Field(item.value, { item.value = it }, label, keyboard = keyboard) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TypeMenu(item.type, types) { item.type = it }
-            RemoveButton(onClick = onRemove)
+            RemoveButton(stringResource(R.string.remove_what, label), onRemove)
         }
     }
 }
 
 @Composable
-private fun RemoveButton(description: String = stringResource(R.string.remove), onClick: () -> Unit) {
+private fun RemoveButton(description: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(Icons.Outlined.Close, contentDescription = description, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -363,10 +416,11 @@ private fun RemoveButton(description: String = stringResource(R.string.remove), 
 private fun TypeMenu(type: String, types: List<String>, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }) { Text(typeLabel(type)) }
+        val description = stringResource(R.string.type_is, typeLabel(type))
+        TextButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = description }) { Text(typeLabel(type)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (t in types) {
-                DropdownMenuItem(text = { Text(typeLabel(t)) }, onClick = { onPick(t); open = false })
+                DropdownMenuItem(text = { Text(typeLabel(t)) }, modifier = Modifier.semantics { selected = t == type }, onClick = { onPick(t); open = false })
             }
         }
     }

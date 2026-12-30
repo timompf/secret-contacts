@@ -72,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -283,18 +284,20 @@ fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, on
                     open(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
                 }
             }
-            LineRow(Icons.Outlined.Science, stringResource(R.string.directory_title), stringResource(R.string.directory_sub)) {
-                Switch(
-                    checked = directory,
-                    onCheckedChange = { on ->
-                        if (on) confirmDirectory = true else {
-                            directory = false
-                            app.prefs.directoryEnabled = false
-                            notifyDirectoryChange(context)
-                        }
-                    },
-                    colors = coralSwitchColors(),
-                )
+            LineRow(
+                Icons.Outlined.Science,
+                stringResource(R.string.directory_title),
+                stringResource(R.string.directory_sub),
+                // The whole line is the switch, so that it is read out together with its name.
+                Modifier.toggleable(directory, role = Role.Switch) { on ->
+                    if (on) confirmDirectory = true else {
+                        directory = false
+                        app.prefs.directoryEnabled = false
+                        notifyDirectoryChange(context)
+                    }
+                },
+            ) {
+                Switch(checked = directory, onCheckedChange = null, colors = coralSwitchColors())
             }
 
             // --- Import and about ------------------------------------------------------------
@@ -445,7 +448,7 @@ private fun BookCard(
                 Column(Modifier.weight(1f)) {
                     Text(book.name, style = MaterialTheme.typography.titleLarge)
                     Text(
-                        stringResource(R.string.book_count, count) + if (book.isLocal) " · " + stringResource(R.string.book_local) else "",
+                        pluralStringResource(R.plurals.book_count, count, count) + if (book.isLocal) " · " + stringResource(R.string.book_local) else "",
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.onSurfaceVariant,
                     )
@@ -463,7 +466,7 @@ private fun BookCard(
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 4.dp)) {
                 if (simLabel != null) {
-                    CardAction(Icons.Outlined.SimCard, simLabel, description = stringResource(R.string.sim_for_book) + ": " + simLabel, onClick = onSim)
+                    CardAction(Icons.Outlined.SimCard, stringResource(R.string.sim_of_book, simLabel), description = stringResource(R.string.sim_for_book) + ": " + simLabel, onClick = onSim)
                 }
                 CardAction(Icons.Outlined.Save, stringResource(R.string.export_title), onClick = onExport)
                 if (book.isLocal) {
@@ -523,6 +526,9 @@ private fun StatusRow(title: String, subtitle: String, ok: Boolean, onFix: () ->
         Modifier.semantics { stateDescription = state },
         iconTint = if (ok) scheme.onSurfaceVariant else scheme.error,
         divider = false,
-        trailing = if (ok) null else { { TextButton(onClick = onFix) { Text(stringResource(R.string.allow)) } } },
+        trailing = if (ok) null else { { 
+                val description = stringResource(R.string.allow_what, title)
+                TextButton(onClick = onFix, modifier = Modifier.semantics { contentDescription = description }) { Text(stringResource(R.string.allow)) }
+            } },
     )
 }

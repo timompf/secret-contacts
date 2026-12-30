@@ -71,6 +71,6 @@ class App : Application() {
 
     companion object {
         const val CHANNEL = "sync"
-        private const val INDEX_VERSION = 2
+        private const val INDEX_VERSION = 3
     }
 }

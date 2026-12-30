@@ -69,11 +69,20 @@ class ImportMirrorSimTest {
     @Test
     fun simResolution() {
         val sims = listOf("sim1", "sim2")
-        assertEquals("sim2", SimResolver.resolve("sim2", "sim1", sims))
-        assertEquals("sim1", SimResolver.resolve(null, "sim1", sims))
-        assertNull(SimResolver.resolve(null, null, sims))
-        assertNull(SimResolver.resolve("entfernt", "sim1", sims))
-        assertEquals("sim1", SimResolver.resolve(null, null, listOf("sim1")))
-        assertNull(SimResolver.resolve("sim1", null, emptyList()))
+        assertEquals("sim2", SimResolver.resolve(null, "sim2", "sim1", sims))
+        assertEquals("sim1", SimResolver.resolve(null, null, "sim1", sims))
+        assertNull(SimResolver.resolve(null, null, null, sims))
+        assertNull(SimResolver.resolve(null, "entfernt", "sim1", sims))
+        assertEquals("sim1", SimResolver.resolve(null, null, null, listOf("sim1")))
+        assertNull(SimResolver.resolve(null, "sim1", null, emptyList()))
+    }
+
+    @Test
+    fun numberSimWinsOverContactAndBook() {
+        val sims = listOf("sim1", "sim2")
+        assertEquals("sim2", SimResolver.resolve("sim2", "sim1", "sim1", sims))
+        assertEquals("sim1", SimResolver.resolve("", "sim1", "sim2", sims))
+        assertNull(SimResolver.resolve("entfernt", "sim1", "sim1", sims))
+        assertEquals("sim1", SimResolver.resolve("entfernt", null, null, listOf("sim1")))
     }
 }

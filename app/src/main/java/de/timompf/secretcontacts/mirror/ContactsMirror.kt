@@ -117,6 +117,7 @@ class ContactsMirror(private val context: Context, private val db: AppDatabase) 
             .withValue(RawContacts.SOURCE_ID, sourceId)
             .withValue(RawContacts.SYNC1, hash)
             .withValue(RawContacts.RAW_CONTACT_IS_READ_ONLY, 1)
+            .withValue(RawContacts.STARRED, if (d.favorite) 1 else 0)
             .build()
 
         fun data(mime: String, values: Map<String, Any?>) {

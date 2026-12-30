@@ -41,6 +41,16 @@ Diese Punkte lassen sich nur auf dem Handy prüfen. Bitte einmal durchgehen und 
 - [ ] Anruf aus der App fragt bei zwei SIM-Karten nach der SIM oder nimmt die hinterlegte.
 - [ ] Langes Drücken auf eine Nummer im Kontakt öffnet die SIM-Auswahl.
 
+- [ ] Im Kontakt direkt unter den Nummern auf „SIM für diesen Kontakt“ tippen und eine SIM wählen: Der nächste Anruf nutzt sie ohne Nachfrage, auch aus Liste und Anrufverlauf.
+
+- [ ] Kontakt mit zwei Nummern: Über das SIM-Symbol jeder Nummer eine andere SIM geben. Anrufe aus Kontakt und Anrufverlauf nutzen die passende.
+
+## Favoriten
+
+- [ ] Stern im Kontakt antippen: Der Kontakt steht oben in seinem Buch und bleibt es nach dem Abgleich.
+- [ ] Mehrere Kontakte auswählen und den Stern antippen: Alle werden Favoriten.
+- [ ] Favoriten eines sichtbaren Buchs erscheinen auch in der Telefon-App als Favoriten.
+
 ## Experiment
 
 - [ ] „Name direkt in der Telefon-App“ einschalten, Anruf von einer versteckten Nummer: Zeigt die Telefon-App den Namen? Braucht nach aktuellem Stand ein sichtbares Buch, damit das Konto der App existiert.

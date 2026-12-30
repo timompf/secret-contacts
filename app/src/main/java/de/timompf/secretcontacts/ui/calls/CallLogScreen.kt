@@ -134,7 +134,7 @@ fun CallLogScreen(app: App, onOpenContact: (Long) -> Unit, onCreateContact: (Str
                             hidden = book != null && owner != null && !Visibility.effective(owner.visibility, book.visibleToOtherApps),
                             prettyNumber = PhoneNumbers.pretty(entry.number, region),
                             simLabel = if (sims.size > 1) sims.firstOrNull { it.id == entry.simId }?.label else null,
-                            onCall = { force -> caller.call(entry.number, owner?.sim, book?.defaultSim, forcePicker = force) },
+                            onCall = { force -> caller.call(entry.number, owner?.numberSim, owner?.sim, book?.defaultSim, forcePicker = force) },
                             onOpenContact = owner?.let { { onOpenContact(it.contactId) } },
                             onCreateContact = { onCreateContact(entry.number) },
                         )
@@ -183,7 +183,10 @@ private fun CallRow(
         Row(
             Modifier
                 .combinedClickable(
-                    onClick = { if (entry.number.isNotBlank()) onCall(false) },
+                    enabled = entry.number.isNotBlank(),
+                    onClickLabel = stringResource(R.string.call),
+                    onLongClickLabel = stringResource(R.string.more),
+                    onClick = { onCall(false) },
                     onLongClick = { menu = true },
                 )
                 .heightIn(min = 64.dp)
@@ -217,12 +220,12 @@ private fun CallRow(
             }
             if (owner == null && entry.number.isNotBlank()) {
                 IconButton(onClick = onCreateContact) {
-                    Icon(Icons.Outlined.PersonAdd, contentDescription = stringResource(R.string.contact_create_from_number))
+                    Icon(Icons.Outlined.PersonAdd, contentDescription = stringResource(R.string.contact_create_for, title))
                 }
             }
             if (entry.number.isNotBlank()) {
                 IconButton(onClick = { onCall(false) }) {
-                    Icon(Icons.Outlined.Call, contentDescription = stringResource(R.string.call_back))
+                    Icon(Icons.Outlined.Call, contentDescription = stringResource(R.string.call_name, title))
                 }
             }
         }

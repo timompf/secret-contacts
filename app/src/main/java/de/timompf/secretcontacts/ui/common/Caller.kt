@@ -29,12 +29,12 @@ import de.timompf.secretcontacts.calls.SimInfo
 import de.timompf.secretcontacts.calls.Sims
 import de.timompf.secretcontacts.core.sim.SimResolver
 
-class CallRequest(val number: String, val contactSim: String?, val bookSim: String?, val forcePicker: Boolean)
+class CallRequest(val number: String, val numberSim: String?, val contactSim: String?, val bookSim: String?, val forcePicker: Boolean)
 
-/** Places calls: asks for the phone permissions once, then picks the SIM (contact, then book, otherwise asks). */
+/** Places calls: asks for the phone permissions once, then picks the SIM (number, then contact, then book, otherwise asks). */
 class Caller internal constructor(private val start: (CallRequest) -> Unit) {
-    fun call(number: String, contactSim: String? = null, bookSim: String? = null, forcePicker: Boolean = false) {
-        if (number.isNotBlank()) start(CallRequest(number, contactSim, bookSim, forcePicker))
+    fun call(number: String, numberSim: String? = null, contactSim: String? = null, bookSim: String? = null, forcePicker: Boolean = false) {
+        if (number.isNotBlank()) start(CallRequest(number, numberSim, contactSim, bookSim, forcePicker))
     }
 }
 
@@ -48,7 +48,7 @@ fun rememberCaller(): Caller {
         { request ->
             val sims = Sims.available(context)
             val chosen = if (request.forcePicker && sims.size > 1) null
-            else SimResolver.resolve(request.contactSim, request.bookSim, sims.map { it.id })
+            else SimResolver.resolve(request.numberSim, request.contactSim, request.bookSim, sims.map { it.id })
             if (sims.size > 1 && chosen == null) {
                 picker = request to sims
             } else {

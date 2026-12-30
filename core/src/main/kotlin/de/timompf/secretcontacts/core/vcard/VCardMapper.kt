@@ -32,6 +32,9 @@ data class ParseResult(val contacts: List<ParsedCard>, val failed: Int)
 object VCardMapper {
     /** Stored in the vCard so that the override survives a reinstall and never falls back to „visible“ unnoticed. */
     const val VISIBILITY = "X-SECRETCONTACTS-VISIBILITY"
+    /** Stored in the vCard, so that favorites are synced and survive a reinstall. */
+    const val FAVORITE = "X-SECRETCONTACTS-FAVORITE"
+    private const val FAVORITE_VALUE = "1"
     private const val OMIT_YEAR = "X-APPLE-OMIT-YEAR"
     private const val OMIT_YEAR_VALUE = 1604
 
@@ -130,6 +133,7 @@ object VCardMapper {
             photo = card.photos.firstOrNull()?.data,
             visibility = card.getExtendedProperty(VISIBILITY)?.value?.trim()?.uppercase()
                 ?.takeIf { it == Visibility.VISIBLE || it == Visibility.HIDDEN },
+            favorite = card.getExtendedProperty(FAVORITE)?.value?.trim() == FAVORITE_VALUE,
         )
     }
 
@@ -208,6 +212,8 @@ object VCardMapper {
 
         card.removeExtendedProperty(VISIBILITY)
         d.visibility?.let { card.addExtendedProperty(VISIBILITY, it) }
+        card.removeExtendedProperty(FAVORITE)
+        if (d.favorite) card.addExtendedProperty(FAVORITE, FAVORITE_VALUE)
 
         val oldPhoto = card.photos.firstOrNull()?.data
         if (!(oldPhoto?.contentEquals(d.photo) ?: (d.photo == null))) {

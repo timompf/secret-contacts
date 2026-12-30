@@ -2,6 +2,7 @@ package de.timompf.secretcontacts.data.db
 
 import androidx.room.Dao
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
@@ -53,7 +54,7 @@ interface BookDao {
 
 @Dao
 interface ContactDao {
-    @Query("SELECT id, bookId, displayName, sortKey, organization, searchText, visibility, sortKeyGiven FROM contacts WHERE state != 'DELETED' ORDER BY sortKey")
+    @Query("SELECT id, bookId, displayName, sortKey, organization, searchText, visibility, sortKeyGiven, favorite FROM contacts WHERE state != 'DELETED' ORDER BY sortKey")
     fun observeRows(): Flow<List<ContactRow>>
 
     @Query("SELECT * FROM contacts WHERE id = :id AND state != 'DELETED'")
@@ -74,8 +75,8 @@ interface ContactDao {
     @Query("SELECT * FROM contacts WHERE bookId = :bookId AND state != 'DELETED'")
     fun allOfBook(bookId: Long): List<ContactEntity>
 
-    @Query("SELECT * FROM contacts")
-    fun all(): List<ContactEntity>
+    @Query("SELECT id FROM contacts")
+    fun ids(): List<Long>
 
     /** Contacts of local books have nothing to upload. */
     @Query("UPDATE contacts SET state = 'SYNCED' WHERE state IN ('NEW', 'DIRTY') AND bookId IN (SELECT id FROM books WHERE url LIKE 'local:%')")
@@ -102,6 +103,21 @@ interface ContactDao {
     @Query("UPDATE contacts SET sim = :sim WHERE id = :id")
     fun setSim(id: Long, sim: String?)
 
+    @Query("SELECT * FROM number_sims WHERE contactId = :contactId")
+    fun observeNumberSims(contactId: Long): Flow<List<NumberSimEntity>>
+
+    @Query("SELECT * FROM number_sims WHERE contactId = :contactId")
+    fun numberSims(contactId: Long): List<NumberSimEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun setNumberSim(entry: NumberSimEntity)
+
+    @Query("DELETE FROM number_sims WHERE contactId = :contactId AND matchKey = :matchKey")
+    fun clearNumberSim(contactId: Long, matchKey: String)
+
+    @Query("INSERT INTO number_sims (contactId, matchKey, sim) SELECT :to, matchKey, sim FROM number_sims WHERE contactId = :from")
+    fun copyNumberSims(from: Long, to: Long)
+
     @Query("DELETE FROM contacts WHERE id = :id")
     fun delete(id: Long)
 
@@ -112,14 +128,16 @@ interface ContactDao {
     fun deletePhones(contactId: Long)
 
     @Query(
-        "SELECT p.matchKey AS matchKey, c.id AS contactId, c.displayName AS displayName, c.bookId AS bookId, c.sim AS sim, c.visibility AS visibility " +
-            "FROM phones p JOIN contacts c ON c.id = p.contactId WHERE p.matchKey = :key AND c.state != 'DELETED' LIMIT 1",
+        "SELECT p.matchKey AS matchKey, c.id AS contactId, c.displayName AS displayName, c.bookId AS bookId, c.sim AS sim, c.visibility AS visibility, n.sim AS numberSim " +
+            "FROM phones p JOIN contacts c ON c.id = p.contactId " +
+            "LEFT JOIN number_sims n ON n.contactId = p.contactId AND n.matchKey = p.matchKey WHERE p.matchKey = :key AND c.state != 'DELETED' LIMIT 1",
     )
     fun ownerOf(key: String): NumberOwner?
 
     @Query(
-        "SELECT p.matchKey AS matchKey, c.id AS contactId, c.displayName AS displayName, c.bookId AS bookId, c.sim AS sim, c.visibility AS visibility " +
-            "FROM phones p JOIN contacts c ON c.id = p.contactId WHERE c.state != 'DELETED'",
+        "SELECT p.matchKey AS matchKey, c.id AS contactId, c.displayName AS displayName, c.bookId AS bookId, c.sim AS sim, c.visibility AS visibility, n.sim AS numberSim " +
+            "FROM phones p JOIN contacts c ON c.id = p.contactId " +
+            "LEFT JOIN number_sims n ON n.contactId = p.contactId AND n.matchKey = p.matchKey WHERE c.state != 'DELETED'",
     )
     fun observeOwners(): Flow<List<NumberOwner>>
 
