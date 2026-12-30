@@ -107,6 +107,9 @@ data class NumberOwner(
     val numberSim: String?,
 )
 
+/** Tells whether a contact has changed without reading all of it. */
+data class ContactVersion(val id: Long, val contentHash: String)
+
 data class MirrorRow(
     val id: Long,
     val bookId: Long,

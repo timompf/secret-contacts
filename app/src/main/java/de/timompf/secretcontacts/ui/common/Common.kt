@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -191,6 +192,7 @@ fun FormField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     singleLine: Boolean = true,
     minLines: Int = 1,
+    error: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -204,6 +206,7 @@ fun FormField(
         trailingIcon = trailing,
         singleLine = singleLine,
         minLines = minLines,
+        isError = error != null,
         keyboardOptions = keyboardOptions,
         visualTransformation = visualTransformation,
         textStyle = MaterialTheme.typography.titleMedium,
@@ -218,12 +221,20 @@ fun FormField(
             focusedPlaceholderColor = scheme.onSurfaceVariant,
             unfocusedPlaceholderColor = scheme.onSurfaceVariant,
             cursorColor = scheme.primary,
+            errorContainerColor = scheme.surface,
+            errorIndicatorColor = Color.Transparent,
         ),
         interactionSource = interaction,
         // The usual line at the bottom would stick out of the round corners.
-        modifier = modifier.border(2.dp, if (focused) scheme.primary else Color.Transparent, MaterialTheme.shapes.medium),
+        modifier = modifier
+            .border(2.dp, if (error != null) scheme.error else if (focused) scheme.primary else Color.Transparent, MaterialTheme.shapes.medium)
+            .semantics { if (error != null) error(error) },
     )
 }
+
+/** With a large font, controls beside a text leave it too little room. They then go below it. */
+@Composable
+fun largeFont(): Boolean = LocalDensity.current.fontScale >= 1.5f
 
 /** For short labels in slots of a fixed width: they grow with the system font size, but not beyond the slot. */
 @Composable
@@ -245,6 +256,7 @@ fun LineRow(
     iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     divider: Boolean = true,
+    below: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Column {
@@ -257,6 +269,7 @@ fun LineRow(
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 if (!subtitle.isNullOrEmpty()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = subtitleColor)
+                below?.invoke()
             }
             if (trailing != null) {
                 Spacer(Modifier.width(8.dp))

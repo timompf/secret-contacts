@@ -51,6 +51,15 @@ Diese Punkte lassen sich nur auf dem Handy prüfen. Bitte einmal durchgehen und 
 - [ ] Mehrere Kontakte auswählen und den Stern antippen: Alle werden Favoriten.
 - [ ] Favoriten eines sichtbaren Buchs erscheinen auch in der Telefon-App als Favoriten.
 
+## Doppelte Kontakte
+
+- [ ] **Einstellungen > Doppelte Kontakte** zeigt Gruppen mit gleichem Namen, gleicher Nummer oder gleicher E-Mail-Adresse.
+- [ ] Zwei Einträge zusammenführen: Das Ergebnis entspricht der Vorschau, die alten Einträge sind nach dem Abgleich auch in Baïkal weg.
+- [ ] Einen versteckten und einen sichtbaren Eintrag zusammenführen: Das Ergebnis ist versteckt und fehlt in der Google-Kontakte-App.
+- [ ] „Nicht dieselbe Person“ antippen: Die Gruppe kommt auch nach einem Neustart nicht wieder.
+- [ ] Neuen Kontakt mit einer vorhandenen Nummer speichern: Die App fragt vorher nach.
+- [ ] TalkBack: Übersicht und Vergleich lassen sich ohne Hinsehen bedienen.
+
 ## Experiment
 
 - [ ] „Name direkt in der Telefon-App“ einschalten, Anruf von einer versteckten Nummer: Zeigt die Telefon-App den Namen? Braucht nach aktuellem Stand ein sichtbares Buch, damit das Konto der App existiert.

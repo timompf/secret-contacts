@@ -197,7 +197,7 @@ private fun CallRow(
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (hidden) {
                         Spacer(Modifier.width(6.dp))
                         Icon(Icons.Outlined.Lock, contentDescription = stringResource(R.string.hidden), modifier = Modifier.size(14.dp))
@@ -214,7 +214,7 @@ private fun CallRow(
                     parts.joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (missed) scheme.error else scheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Edit
@@ -94,6 +95,7 @@ import de.timompf.secretcontacts.ui.common.ScreenTitle
 import de.timompf.secretcontacts.ui.common.VisibilityIcon
 import de.timompf.secretcontacts.ui.common.WorldCard
 import de.timompf.secretcontacts.ui.common.coralSwitchColors
+import de.timompf.secretcontacts.ui.common.largeFont
 import de.timompf.secretcontacts.ui.common.tabOrder
 import de.timompf.secretcontacts.ui.contacts.SimChoiceDialog
 import de.timompf.secretcontacts.ui.theme.SystemBarIcons
@@ -104,13 +106,14 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, onConnect: () -> Unit, onLoggedOut: () -> Unit) {
+fun SettingsScreen(app: App, onImport: () -> Unit, onDuplicates: () -> Unit, onChangeBooks: () -> Unit, onConnect: () -> Unit, onLoggedOut: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val books by app.repository.books.collectAsStateWithLifecycle(initialValue = emptyList())
     val rows by app.repository.rows.collectAsStateWithLifecycle(initialValue = emptyList())
     val status by app.repository.status.collectAsStateWithLifecycle(initialValue = SyncStatus())
     val pending by app.repository.pendingCount.collectAsStateWithLifecycle(initialValue = 0)
+    val duplicates by app.repository.duplicates.collectAsStateWithLifecycle(initialValue = null)
     var tick by remember { mutableIntStateOf(0) }
     val account = remember(tick) { app.repository.account() }
     var confirmVisible by remember { mutableStateOf<BookEntity?>(null) }
@@ -300,7 +303,18 @@ fun SettingsScreen(app: App, onImport: () -> Unit, onChangeBooks: () -> Unit, on
                 Switch(checked = directory, onCheckedChange = null, colors = coralSwitchColors())
             }
 
-            // --- Import and about ------------------------------------------------------------
+            // --- Duplicates, import and about ------------------------------------------------------------
+            val found = duplicates?.size
+            LinkRow(
+                Icons.Outlined.ContentCopy,
+                stringResource(R.string.duplicates_title),
+                when (found) {
+                    null -> stringResource(R.string.duplicates_sub)
+                    0 -> stringResource(R.string.duplicates_none)
+                    else -> pluralStringResource(R.plurals.duplicates_count, found, found)
+                },
+                onClick = onDuplicates,
+            )
             LinkRow(Icons.Outlined.FileDownload, stringResource(R.string.import_title), stringResource(R.string.import_sub), onClick = onImport)
             LineRow(Icons.Outlined.Info, stringResource(R.string.app_name), stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
             Spacer(Modifier.height(24.dp))
@@ -519,6 +533,10 @@ private fun GroupRow(icon: ImageVector, title: String, subtitle: String, open: B
 private fun StatusRow(title: String, subtitle: String, ok: Boolean, onFix: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val state = stringResource(if (ok) R.string.state_ok else R.string.state_missing)
+    val description = stringResource(R.string.allow_what, title)
+    val fix = @Composable {
+        TextButton(onClick = onFix, modifier = Modifier.semantics { contentDescription = description }) { Text(stringResource(R.string.allow)) }
+    }
     LineRow(
         if (ok) Icons.Outlined.CheckCircle else Icons.Outlined.ErrorOutline,
         title,
@@ -526,9 +544,7 @@ private fun StatusRow(title: String, subtitle: String, ok: Boolean, onFix: () ->
         Modifier.semantics { stateDescription = state },
         iconTint = if (ok) scheme.onSurfaceVariant else scheme.error,
         divider = false,
-        trailing = if (ok) null else { { 
-                val description = stringResource(R.string.allow_what, title)
-                TextButton(onClick = onFix, modifier = Modifier.semantics { contentDescription = description }) { Text(stringResource(R.string.allow)) }
-            } },
+        below = fix.takeIf { !ok && largeFont() },
+        trailing = fix.takeIf { !ok && !largeFont() },
     )
 }

@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.Cake
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Email
@@ -132,7 +133,7 @@ fun formatBirthday(value: String): String {
 /** A contact in the colors of its world: light when other apps can see it, dark when it is hidden. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Unit) {
+fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Unit, onDuplicates: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val entity by app.repository.observeContact(id).collectAsStateWithLifecycle(initialValue = null)
@@ -164,6 +165,8 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
     var chooseSim by remember { mutableStateOf(false) }
     var chooseNumberSim by remember { mutableStateOf<String?>(null) }
     val numberSims by remember(id) { app.repository.observeNumberSims(id) }.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val duplicates by app.repository.duplicates.collectAsStateWithLifecycle(initialValue = emptyList())
+    val duplicate = remember(duplicates, id) { duplicates.firstOrNull { id in it.ids } }
     var confirmVisible by remember { mutableStateOf<VisibilityChoice?>(null) }
     var waitingForPermission by remember { mutableStateOf<VisibilityChoice?>(null) }
     val contactsPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -325,6 +328,16 @@ fun ContactDetailScreen(app: App, id: Long, onBack: () -> Unit, onEdit: () -> Un
                             LineRow(Icons.Outlined.Business, data.organization, stringResource(R.string.field_organization))
                         }
                         if (data.note.isNotBlank()) LineRow(Icons.AutoMirrored.Outlined.Notes, data.note, stringResource(R.string.field_note))
+                        if (duplicate != null) {
+                            LineRow(
+                                Icons.Outlined.ContentCopy,
+                                stringResource(if (duplicate.certain) R.string.duplicates_certain else R.string.duplicates_maybe),
+                                stringResource(R.string.duplicate_row_sub),
+                                Modifier.clickable(onClick = onDuplicates),
+                            ) {
+                                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = scheme.onSurfaceVariant)
+                            }
+                        }
                         if (current.state != "SYNCED" && !book.isLocal) {
                             LineRow(Icons.Outlined.CloudUpload, stringResource(R.string.pending_title), stringResource(R.string.pending_upload))
                         }

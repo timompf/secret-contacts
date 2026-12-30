@@ -26,6 +26,7 @@ Maßgeblich ist die **wirksame** Sichtbarkeit (`Visibility.effective`). Weicht e
 - **Bearbeiten:** Reiter wie in der Liste. Ein anderer Reiter verschiebt den Kontakt beim Speichern.
 - **Anrufe:** Nach Tagen gruppiert, jede Zeile in der Welt des Kontakts. Unbekannte Nummern haben einen Knopf zum Anlegen.
 - **Einstellungen:** Jedes Buch als Karte in seiner Welt, darunter Zeilen. „Konto und Adressbücher“ und „Anrufer mit Namen anzeigen“ klappen auf, letzteres von selbst, solange Berechtigungen fehlen.
+- **Doppelte Kontakte:** Eine Karte pro Gruppe, darin jeder Eintrag als Streifen in seiner Welt und der Grund als letzte Zeile. Sichere und mögliche Treffer sind getrennt. Der Vergleich zeigt erst die Einträge, dann das Ergebnis in der Welt, zu der es gehören wird, darunter die Hauptaktion. War ein Eintrag versteckt, ist auch das Ergebnis versteckt, und das steht dort als Satz.
 - **Einrichtung:** Beginnt mit beiden Welten nebeneinander, dann drei Schritte.
 - **Leere Zustände:** Symbol, ein Satz, ein Knopf für den nächsten Schritt.
 
@@ -86,6 +87,7 @@ In der Liste steht der Name in 18 / 24 sp, der Nachname fett.
 - Raster 4 dp. Seitenrand 20 dp für Zeilen, 8 dp für Karten.
 - Listenzeile mindestens 60 dp mit 42-dp-Avatar. Tippflächen mindestens 48 dp.
 - Ecken: Reiter und Aktionen 22 dp, Felder und Zeilenkarten 18 dp, Buchkarten 26 dp, Fläche der Gegenwelt 28 dp, Knöpfe und Suche voll gerundet.
+- Ab 1,5-facher Schriftgröße stehen Bedienelemente unter dem Text statt daneben, wo er sonst zu schmal würde.
 - Symbole: Material Symbols, Umriss-Variante.
 
 ## Sprache

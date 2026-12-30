@@ -61,7 +61,7 @@
     <string name="contact_create_from_number">Als Kontakt anlegen</string>
     <string name="delete_many_title">%1$d Kontakte löschen?</string>
     <string name="delete_one_title">%1$s löschen?</string>
-    <string name="delete_text">Der Kontakt wird auch auf dem Server gelöscht.</string>
+    <string name="delete_text">Das lässt sich nicht rückgängig machen. Wird das Buch mit einem Server abgeglichen, wird auch dort gelöscht.</string>
     <string name="move_title">In welches Buch verschieben?</string>
     <string name="book_visible_short">Für andere Apps sichtbar</string>
     <string name="book_hidden_short">Versteckt</string>
@@ -158,7 +158,7 @@
     <string name="about_version">Version %1$s</string>
     <string name="import_title">Kontakte importieren</string>
     <string name="import_sub">Aus einer .vcf-Datei, zum Beispiel aus Google Kontakte</string>
-    <string name="import_intro">Importiere Kontakte aus einer .vcf-Datei in eines deiner Bücher. Beim nächsten Abgleich gehen sie an den Server.</string>
+    <string name="import_intro">Importiere Kontakte aus einer .vcf-Datei in eines deiner Bücher. Hat das Buch einen Server, gehen sie beim nächsten Abgleich dorthin.</string>
     <string name="import_steps_title">Umzug von Google</string>
     <string name="import_steps">1. Öffne Google Kontakte, wähle „Reparieren und verwalten“ und dann „In Datei exportieren“.\n2. Wähle hier das Zielbuch und die exportierte Datei.\n3. Prüfe, ob alles in der App und auf dem Server angekommen ist.\n4. Schalte erst danach die Kontakte-Synchronisierung deines Google-Kontos ab.</string>
     <string name="import_target">Zielbuch</string>
@@ -229,4 +229,55 @@
     <string name="state_collapsed">Zugeklappt</string>
     <string name="setup_server_title">Mit deinem Server verbinden</string>
     <string name="setup_books_title">Bücher auswählen</string>
+    <string name="duplicates_title">Doppelte Kontakte</string>
+    <string name="duplicates_sub">Kontakte mit gleichem Namen, gleicher Nummer oder E-Mail finden</string>
+    <string name="duplicates_none">Keine gefunden</string>
+    <plurals name="duplicates_count">
+        <item quantity="one">%1$d Treffer</item>
+        <item quantity="other">%1$d Treffer</item>
+    </plurals>
+    <string name="duplicates_searching">Kontakte werden verglichen.</string>
+    <string name="duplicates_empty">Keine doppelten Kontakte gefunden. Verglichen werden alle Bücher.</string>
+    <string name="duplicates_certain">Sehr wahrscheinlich doppelt</string>
+    <string name="duplicates_maybe">Vielleicht doppelt</string>
+    <string name="duplicates_maybe_hint">Das können auch verschiedene Personen sein, zum Beispiel eine Familie mit einem Festnetzanschluss.</string>
+    <plurals name="duplicates_more">
+        <item quantity="one">und %1$d weiterer</item>
+        <item quantity="other">und %1$d weitere</item>
+    </plurals>
+    <string name="duplicates_restore">Ausgeblendete wieder anzeigen</string>
+    <string name="duplicates_compare">Vergleichen</string>
+    <string name="reason_name">Gleicher Name</string>
+    <string name="reason_number">Gleiche Nummer</string>
+    <string name="reason_email">Gleiche E-Mail-Adresse</string>
+    <string name="reason_name_number">Gleicher Name und gleiche Nummer</string>
+    <string name="reason_name_email">Gleicher Name und gleiche E-Mail-Adresse</string>
+    <string name="reason_number_email">Gleiche Nummer und E-Mail-Adresse</string>
+    <string name="reason_all">Gleicher Name, gleiche Nummer und E-Mail-Adresse</string>
+    <string name="duplicate_row_sub">Einträge vergleichen und zusammenführen</string>
+    <string name="merge_title">Derselbe Kontakt?</string>
+    <string name="merge_pick_hint">Wähle aus, welche Einträge zusammengehören.</string>
+    <string name="merge_name">Welcher Name bleibt?</string>
+    <string name="merge_book">In welches Buch?</string>
+    <string name="merge_result">Daraus wird</string>
+    <string name="merge_becomes_hidden">Andere Apps sehen diesen Kontakt danach nicht mehr, weil einer der Einträge versteckt ist. Sichtbar machen kannst du ihn danach im Kontakt.</string>
+    <string name="merge_one_photo">Es bleibt nur dieses eine Foto.</string>
+    <string name="merge_photo">Foto, das bleibt</string>
+    <string name="merge_effect">%1$d Einträge werden durch diesen Kontakt ersetzt. Rückgängig machen lässt sich das nicht.</string>
+    <string name="merge_effect_server">%1$d Einträge werden durch diesen Kontakt ersetzt, auch auf dem Server. Rückgängig machen lässt sich das nicht.</string>
+    <string name="merge_need_two">Wähle mindestens zwei Einträge aus.</string>
+    <string name="merge_button">Zusammenführen</string>
+    <string name="merge_not_same">Kein doppelter Kontakt</string>
+    <string name="merge_done">Kontakte zusammengeführt</string>
+    <string name="merge_dismissed">Treffer ausgeblendet</string>
+    <string name="merge_changed">Einer der Einträge hat sich gerade geändert. Hier siehst du den neuen Stand, bitte prüf ihn noch einmal.</string>
+    <string name="merge_gone">Diese Einträge sind nicht mehr doppelt.</string>
+    <string name="create_duplicate_title">Gibt es diesen Kontakt schon?</string>
+    <string name="create_duplicate_text">Diese Kontakte sind ähnlich:</string>
+    <string name="create_duplicate_save">Trotzdem speichern</string>
+    <plurals name="import_similar">
+        <item quantity="one">%1$d davon ähnelt einem vorhandenen Kontakt. Nach dem Import kannst du beide vergleichen und zusammenführen.</item>
+        <item quantity="other">%1$d davon ähneln vorhandenen Kontakten. Nach dem Import kannst du sie vergleichen und zusammenführen.</item>
+    </plurals>
+    <string name="import_show_duplicates">Doppelte Kontakte prüfen</string>
 </resources>

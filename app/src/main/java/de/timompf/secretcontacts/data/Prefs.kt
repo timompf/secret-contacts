@@ -32,6 +32,11 @@ class Prefs(private val context: Context) {
         get() = prefs.getString("conflicts", "").orEmpty()
         set(value) = prefs.edit().putString("conflicts", value).apply()
 
+    /** Pairs of contacts that are not the same person, see `DuplicateFinder.pairKey`. */
+    var dismissedDuplicates: Set<String>
+        get() = prefs.getStringSet("dismissedDuplicates", emptySet()).orEmpty().toSet()
+        set(value) = prefs.edit().putStringSet("dismissedDuplicates", value).apply()
+
     /** Country used to read numbers written without country code. */
     fun region(): String {
         val telephony = context.getSystemService(TelephonyManager::class.java)

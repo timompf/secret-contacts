@@ -40,6 +40,8 @@ import de.timompf.secretcontacts.ui.common.FixedSlotText
 import de.timompf.secretcontacts.ui.contacts.ContactDetailScreen
 import de.timompf.secretcontacts.ui.contacts.ContactEditScreen
 import de.timompf.secretcontacts.ui.contacts.ContactListScreen
+import de.timompf.secretcontacts.ui.duplicates.DuplicateReviewScreen
+import de.timompf.secretcontacts.ui.duplicates.DuplicatesScreen
 import de.timompf.secretcontacts.ui.settings.ImportScreen
 import de.timompf.secretcontacts.ui.settings.SettingsScreen
 import de.timompf.secretcontacts.ui.setup.SetupScreen
@@ -151,15 +153,34 @@ fun AppNav(app: App) {
                 SettingsScreen(
                     app,
                     onImport = { nav.navigate("import") },
+                    onDuplicates = { nav.navigate("duplicates") },
                     onChangeBooks = { nav.navigate("books") },
                     onConnect = { nav.navigate("connect") },
                     onLoggedOut = { nav.navigate("setup") { popUpTo(nav.graph.id) { inclusive = true } } },
                 )
             }
-            composable("import") { ImportScreen(app, onBack = { nav.popBackStack() }) }
+            composable("import") { ImportScreen(app, onDuplicates = { nav.navigate("duplicates") }, onBack = { nav.popBackStack() }) }
+            composable("duplicates") {
+                DuplicatesScreen(app, rows.orEmpty(), books.orEmpty(), onOpen = { nav.navigate("duplicate/$it") }, onBack = { nav.popBackStack() })
+            }
+            composable("duplicate/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
+                DuplicateReviewScreen(
+                    app,
+                    contactId = backStack.arguments?.getLong("id") ?: 0,
+                    onMerged = { merged ->
+                        nav.popBackStack()
+                        // The contact it was opened from no longer exists, the merged one takes its place.
+                        if (nav.currentDestination?.route == "contact/{id}") {
+                            nav.popBackStack()
+                            nav.navigate("contact/$merged")
+                        }
+                    },
+                    onBack = { nav.popBackStack() },
+                )
+            }
             composable("contact/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
                 val id = backStack.arguments?.getLong("id") ?: 0
-                ContactDetailScreen(app, id, onBack = { nav.popBackStack() }, onEdit = { openEdit(id = id) })
+                ContactDetailScreen(app, id, onBack = { nav.popBackStack() }, onEdit = { openEdit(id = id) }, onDuplicates = { nav.navigate("duplicate/$id") })
             }
             composable(
                 "edit?id={id}&book={book}&number={number}",

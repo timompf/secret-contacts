@@ -30,7 +30,7 @@
 
 **Produces:** `DuplicateFinder.keys(id: Long, data: ContactData, region: String): DuplicateKeys`, `groups(contacts: List<DuplicateKeys>, dismissed: Set<String>): List<DuplicateGroup>`, `matches(candidate: DuplicateKeys, others: List<DuplicateKeys>): List<DuplicateMatch>`, `pairKey(a: String, b: String): String`
 
-- [ ] Tests für jede Regel aus der Spec und die Punkte 1, 2 und 5 oben. Fehlschlag ansehen, umsetzen, `:core:test` grün.
+- [x] Tests für jede Regel aus der Spec und die Punkte 1, 2 und 5 oben. Fehlschlag ansehen, umsetzen, `:core:test` grün.
 
 ### Task 2: Zusammenführen
 
@@ -38,7 +38,7 @@
 
 **Produces:** `ContactMerger.merge(contacts: List<ContactData>, nameFrom: Int, region: String): ContactData` (der erste ist der behaltene), `VCardMapper.merge(data: ContactData, original: String, others: List<String>): String`, `Visibility.merged(keptVisibility: String?, bookVisible: Boolean, members: List<Pair<String?, Boolean>>): String?`
 
-- [ ] Tests: Werte einmal, Firma und Geburtstag in der Notiz, unbekannte Felder, Gruppen, Sichtbarkeit in allen Kombinationen.
+- [x] Tests: Werte einmal, Firma und Geburtstag in der Notiz, unbekannte Felder, Gruppen, Sichtbarkeit in allen Kombinationen.
 
 ### Task 3: Repository
 
@@ -46,14 +46,14 @@
 
 **Produces:** `duplicates: Flow<List<DuplicateGroup>>`, `duplicatesOf(data: ContactData): List<LoadedContact>`, `similarCount(cards: List<ParsedCard>): Int`, `mergeContacts(kept: LoadedContact, others: List<LoadedContact>, nameFrom: Long): Long?` (null, wenn sich etwas geändert hat), `dismissDuplicates(uids: List<String>)`, `restoreDismissed()`
 
-- [ ] Umsetzen, mit Robolectric in einer Kopie prüfen: SIM, Sichtbarkeit, Löschen, geänderter Stand, Ausblenden.
+- [x] Umsetzen, mit Robolectric in einer Kopie prüfen: SIM, Sichtbarkeit, Löschen, geänderter Stand, Ausblenden.
 
 ### Task 4: Oberfläche
 
 **Files:** Create `ui/duplicates/DuplicatesScreen.kt`, `ui/duplicates/DuplicateReviewScreen.kt`; Modify `AppNav.kt`, `SettingsScreen.kt`, `ContactDetailScreen.kt`, `ContactEditScreen.kt`, `ImportScreen.kt`, `strings.xml`, `DESIGN.md`, `README.md`, `docs/pruefliste-geraet.md`
 
-- [ ] Ansichten und Einstiege bauen, in hell, dunkel und doppelter Schrift rendern.
+- [x] Ansichten und Einstiege bauen, in hell, dunkel und doppelter Schrift rendern.
 
 ### Task 5: Prüfung der gesamten Oberfläche
 
-- [ ] Design-Kritik, Design-Review und Barrierefreiheit über alle Ansichten, Ergebnis in `docs/`, Mängel beheben.
+- [x] Design-Kritik, Design-Review und Barrierefreiheit über alle Ansichten, Ergebnis in `docs/`, Mängel beheben.
